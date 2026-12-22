@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<!-- Modified for the Soundflight local review edition. See NOTICES.md at the project root. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Soundflight</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/flight.css" />
+    <link rel="icon" href="data:,"/>
+  </head>
+  <body class="flying">
+    <canvas id="scene-canvas"></canvas>
+
+    <div id="sky-ui">
+      <header class="sky-top">
+        <div class="wordmark">
+          <svg width="42" height="32" viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3.2">
+            <path d="M3 18v-4m6 10V8m6 22V2m6 24V6m6 14v-8m6 5v-7m6 3V9"/>
+          </svg>
+          Soundflight
+        </div>
+        <div class="segmented glass">
+          <button id="view-flight" aria-pressed="true">Flight</button>
+          <button id="view-tunnel" aria-pressed="false">Tunnel</button>
+        </div>
+        <div class="sky-actions">
+          <button id="studio-open" class="glass">
+            <svg viewBox="0 0 24 24"><path d="M5 4v9m0 5v2M12 4v2m0 5v9M19 4v7m0 5v4"/><circle cx="5" cy="15.5" r="2.5"/><circle cx="12" cy="8.5" r="2.5"/><circle cx="19" cy="13.5" r="2.5"/></svg>
+            Studio
+          </button>
+          <button class="glass" id="focus" title="Hide controls (F)" aria-label="Hide controls">
+            <svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5m-5 11h5v-5M9 20H4v-5"/></svg>
+          </button>
+        </div>
+      </header>
+      <section class="console">
+        <div role="status" id="feedback"></div>
+        <div id="voices" aria-label="Live notes. Select an instrument to mute or unmute."></div>
+        <div class="deck glass">
+          <div class="deck-top">
+            <button id="flight-play" aria-label="Play music" disabled>
+              <svg class="play-icon" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8Z"/></svg>
+              <svg class="pause-icon" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+            </button>
+            <div class="song"><strong id="music-title">Connecting…</strong><span id="music-meta"></span></div>
+            <canvas id="scope" height="64" width="280" aria-label="Live output waveform"></canvas>
+            <div class="speed">
+              <svg viewBox="0 0 24 24"><path d="M3 17a10 10 0 1 1 18 0M12 14l5-6"/><circle cx="12" cy="14" r="1.5"/></svg>
+              <input type="range" id="speed" min="0" max="2.5" step="0.1" value="1" aria-label="Flight speed"/>
+              <output id="rate">1.0×</output>
+            </div>
+            <button id="undo-flight" title="Undo music edit" aria-label="Undo music edit" disabled><svg viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12h-3M9 5l-5 5 5 5"/></svg></button>
+          </div>
+          <form id="world-form">
+            <label for="world-input">
+              <svg viewBox="0 0 24 24"><path d="M2 20 10 5l4 7 3-5 6 13H2ZM7 11l3 2 2-3"/></svg>World
+            </label>
+            <input id="world-input" required maxlength="400" autocomplete="off" placeholder="Describe your flight…"/>
+            <button>Fly here</button>
+          </form>
+          <form id="sound-form">
+            <label for="sound-input">
+              <svg viewBox="0 0 24 24"><path d="M3 10v4m5-9v14m5-17v20m5-15v10m4-7v4"/></svg>Sound
+            </label>
+            <input id="sound-input" required maxlength="2000" autocomplete="off" placeholder="Warm pads, deep bass and 909 drums at 112 BPM"/>
+            <button id="compose">Compose</button>
+          </form>
+          <div class="deck-foot">
+            <button id="features" title="World keywords and sound mapping">Procedural world</button>
+            <button id="composer-open">Local composer</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <button id="show-controls" class="glass">Show controls</button>
+    <dialog id="info">
+      <form method="dialog"><button aria-label="Close">Close</button></form>
+      <h2>Procedural flight</h2>
+      <p>Combine terrain keywords. The text seeds a new route. This local renderer uses stylized geometry and ignores unknown features. It cannot generate arbitrary locations or photorealistic scenes.</p>
+      <p>Try a dense city at night, golden farm fields at dawn, a desert canyon, or a wide river through autumn forests. Add mist, snow, winding, fast, slow, high or low.</p>
+      <h3>Follow the music</h3>
+      <p>Kicks and bass send ripples across the surface. Chords light up the sky. Arpeggios and leads rise at different heights by pitch. Select a track above the controls to mute it. The waveform shows the live mix.</p>
+      <h3>Local sound commands</h3>
+      <p>Mix piano, Rhodes, organ, strings, pads, bass, drums, arp or lead with a style, key and tempo. Edits keep other parts unless you start with “only”. Try “only organ, slap bass and 707 drums at 105 BPM” or “mute drums”.</p>
+    </dialog>
+    <dialog id="setup-modal" class="hidden">
+      <form method="dialog"><button aria-label="Close">Close</button></form>
+      <h2>Sound composer</h2>
+      <p>Type a style, instrument, key or tempo. Try “only warm pads, deep bass and 909 drums at 108 BPM”.</p>
+      <p>The local composer recognizes a limited vocabulary. It can miss details or ignore unfamiliar words. Spoken commands and generated singing are unavailable.</p>
+    </dialog>
+    <div class="studio-ui">
+      <!-- Top Control Bar -->
+      <header class="top-bar">
+        <div class="brand-chip">
+          <button class="pill-btn" id="back-flight">Back to flight</button>
+          <span class="brand-title">Soundflight</span>
+          <span id="session-badge" class="brand-sub">D minor · 122 BPM · disco</span>
+        </div>
+
+        <div class="controls-bar">
+          <div class="control-group" aria-label="Transport and history">
+            <button id="btn-play" class="pill-btn active" title="Play or pause (Shift+Space)" aria-keyshortcuts="Shift+Space">▶ Playing</button>
+            <button id="btn-undo" class="pill-btn" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+            <button id="btn-redo" class="pill-btn" title="Redo (Ctrl+Shift+Z)" disabled>↷ Redo</button>
+            <button id="btn-save-take" class="pill-btn" title="Save current groove as a named Take">★ Take</button>
+            <select id="takes-select" class="pill-select" title="Restore a saved named Take">
+              <option value="">Takes (0)</option>
+            </select>
+          </div>
+
+          <div class="control-group" aria-label="Studio tools">
+            <select id="preset-select" class="pill-select" title="Launch a Starter Jam Preset">
+              <option value="">✨ Presets</option>
+            </select>
+            <button id="btn-tutorial" class="pill-btn" aria-controls="tutorial-panel" aria-expanded="false" title="Step-by-step interactive song tutorials (T)" aria-keyshortcuts="T">🎓 Tutorial</button>
+            <button id="btn-perform" class="pill-btn" aria-pressed="false" aria-controls="performance">Perform</button>
+            <button id="btn-drawer" class="pill-btn" aria-controls="studio-drawer" aria-expanded="false" title="Toggle Studio Mixer &amp; Piano Roll Drawer (D)">🎛 Studio</button>
+            <button id="btn-visuals" class="pill-btn" aria-controls="visuals-panel" aria-expanded="false" title="Customize 3D Visualizer: zoom, speed, colors, shapes (G)">🎨 Visuals</button>
+            <select id="export-select" class="pill-select" title="Export MIDI / WAV / Stems or Save/Load .helium.json">
+              <option value="">⬇ Export</option>
+              <option value="midi">Export Standard MIDI (.mid)</option>
+              <option value="wav">Export Stereo Mixdown (.wav)</option>
+              <option value="stems">Export Individual Stems (.zip)</option>
+              <option value="save_json">Save Project (.helium.json)</option>
+              <option value="load_json">Load Project (.helium.json)…</option>
+            </select>
+            <input id="project-file-input" type="file" accept=".json,.helium.json" class="hidden" />
+          </div>
+
+          <div class="control-group" aria-label="Engine and display">
+            <select id="quantize-select" class="pill-select" title="Launch Quantization for chord/style transitions">
+              <option value="bar">Sync: Next Bar</option>
+              <option value="beat">Sync: Next Beat</option>
+              <option value="loop">Sync: Next Loop</option>
+              <option value="instant">Sync: Instant</option>
+            </select>
+            <select id="midi-select" class="pill-select" title="Optional Web MIDI output to external DAW">
+              <option value="">MIDI Out: Built-in</option><option value="scan">Find MIDI outputs…</option>
+            </select>
+            <button id="btn-json" class="pill-btn active" title="Toggle JSON_STREAM log (J)">Log</button>
+            <button id="btn-project" class="pill-btn" title="Full-screen Projection Mode (F)">Project</button>
+            <button id="btn-setup" class="pill-btn" title="About the local composer">Composer</button>
+            <button id="btn-help" class="pill-btn" title="Studio guide & keyboard shortcuts (?)" aria-keyshortcuts="?">?</button>
+            <button id="btn-clear" class="pill-btn danger" title="Clear all tracks">Clear</button>
+          </div>
+        </div>
+      </header>
+
+      <button id="audio-unlock-btn" class="audio-banner">
+        Enable studio audio
+      </button>
+
+      <!-- Middle Overlay: JSON_STREAM left, Active Tracks right -->
+      <main class="middle-grid">
+        <section id="performance" aria-label="Performance studio" hidden>
+          <div class="performance-tools">
+            <select id="performance-track" class="pill-select" aria-label="Edit track"></select>
+            <span id="performance-help">Drag notes to move or transpose. Click empty space to cue.</span>
+            <label>Vocal FX
+              <select id="performance-fx" class="pill-select" disabled>
+                <option value="dry">Original</option>
+                <option value="tune">Tune to key</option>
+                <option value="harmony">Harmony</option>
+                <option value="vocoder">Vocoder</option>
+              </select>
+            </label>
+            <button class="pill-btn" id="clean-mix">Clean mix</button>
+          </div>
+          <canvas id="performance-score" aria-label="Loop notes. Use Studio piano roll for keyboard editing."></canvas>
+          <div class="performance-tools">
+            <span id="performance-position"></span>
+            <input id="performance-cue" type="range" min="0" step="0.25" value="0" aria-label="Cue playback beat" />
+            <span id="performance-status" role="status">H to hum · V to record</span>
+          </div>
+        </section>
+        <section id="json-panel" class="json-stream-panel">
+          <div class="json-header">
+            <span>JSON_STREAM</span>
+            <button type="button" id="json-history" aria-pressed="false" title="Browse the full event list or return to the latest complete entries">History</button>
+            <button type="button" id="json-width" aria-pressed="false" title="Change the width of the JSON panel">Widen</button>
+            <span id="stream-clock">0.00s</span>
+          </div>
+          <div id="session-meta" class="session-meta-block"></div>
+          <div id="json-log" class="json-log"></div>
+        </section>
+
+        <aside id="tracks-rail" class="tracks-rail"></aside>
+
+        <!-- Floating Step-by-Step Song Tutorial Panel (hidden by default & hidden in Projection Mode) -->
+        <aside id="tutorial-panel" class="tutorial-panel hidden" aria-label="Step-by-step Song Tutorials">
+          <div class="tut-topbar">
+            <span id="tutorial-title">🎓 SONG TUTORIALS</span>
+            <div class="vis-header-actions">
+              <button type="button" id="tutorial-back-btn" class="sec-pill hidden" title="Back to all 6 songs">Songs</button>
+              <button type="button" id="tutorial-close-btn" class="mute-btn" title="Close (T or Esc)">✕</button>
+            </div>
+          </div>
+          <div id="tutorial-body" class="tut-body"></div>
+        </aside>
+
+        <!-- Floating 3D Visualizer Options Panel (hidden by default & hidden in Projection Mode) -->
+        <aside id="visuals-panel" class="visuals-panel hidden" aria-label="3D Visualizer Options">
+          <div class="vis-header">
+            <span>🎨 3D VISUALIZER OPTIONS</span>
+            <div class="vis-header-actions">
+              <button type="button" id="vis-reset-btn" class="sec-pill" title="Reset visuals to defaults">Reset</button>
+              <button type="button" id="vis-close-btn" class="mute-btn" title="Close (G)">✕</button>
+            </div>
+          </div>
+
+          <div class="vis-section">
+            <div class="vis-row-label">
+              <span>Camera Zoom (scroll wheel or - / =)</span>
+              <span id="vis-zoom-val" class="vis-val">1.00x</span>
+            </div>
+            <div class="vis-slider-row">
+              <button type="button" id="vis-zoom-in-btn" class="sec-pill" title="Zoom in">In</button>
+              <input id="vis-zoom" type="range" min="0.5" max="2.5" step="0.05" value="1.0" />
+              <button type="button" id="vis-zoom-out-btn" class="sec-pill" title="Zoom out">Out</button>
+            </div>
+          </div>
+
+          <div class="vis-section">
+            <div class="vis-row-label">
+              <span>Tunnel Speed</span>
+              <span id="vis-speed-val" class="vis-val">1.00x</span>
+            </div>
+            <div class="vis-slider-row">
+              <input id="vis-speed" type="range" min="0" max="3.0" step="0.05" value="1.0" />
+            </div>
+            <div class="vis-chips">
+              <button type="button" class="sec-pill" data-vis-speed="0">Freeze</button>
+              <button type="button" class="sec-pill" data-vis-speed="0.5">0.5x</button>
+              <button type="button" class="sec-pill" data-vis-speed="1">1.0x</button>
+              <button type="button" class="sec-pill" data-vis-speed="2">2.0x</button>
+              <button type="button" class="sec-pill" data-vis-speed="3">Warp</button>
+            </div>
+          </div>
+
+          <div class="vis-section vis-colors">
+            <div class="vis-row-label">
+              <span>Color Palette</span>
+              <label class="vis-inline-check">
+                <input id="vis-color-cycle" type="checkbox" />
+                <span>Auto Cycle</span>
+              </label>
+            </div>
+            <div id="vis-palette-grid" class="vis-palette-grid"></div>
+            <div class="vis-custom-colors">
+              <label class="vis-color-pick">
+                <span>Primary</span>
+                <input id="vis-color-primary" type="color" value="#ff2bd6" />
+              </label>
+              <label class="vis-color-pick">
+                <span>Secondary</span>
+                <input id="vis-color-secondary" type="color" value="#00f0ff" />
+              </label>
+              <button type="button" id="vis-color-clear" class="sec-pill">Use Palette</button>
+            </div>
+          </div>
+
+          <div class="vis-section">
+            <div class="vis-row-label">
+              <span>3D Shapes</span>
+              <label class="vis-inline-check">
+                <input id="vis-wireframe" type="checkbox" />
+                <span>Wireframe</span>
+              </label>
+            </div>
+            <div class="vis-shape-grid">
+              <label class="vis-select-row">
+                <span>Tunnel</span>
+                <select id="vis-ring-shape" class="pill-select">
+                  <option value="torus">Rings (Torus)</option>
+                  <option value="hexagon">Hexagon</option>
+                  <option value="triangle">Triangle</option>
+                  <option value="square">Square</option>
+                  <option value="octagon">Octagon</option>
+                </select>
+              </label>
+              <label class="vis-select-row">
+                <span>Notes</span>
+                <select id="vis-note-shape" class="pill-select">
+                  <option value="box">Blocks</option>
+                  <option value="sphere">Orbs (Sphere)</option>
+                  <option value="octahedron">Diamonds</option>
+                  <option value="pyramid">Pyramids</option>
+                  <option value="torus">Mini Rings</option>
+                </select>
+              </label>
+              <label class="vis-select-row">
+                <span>Core</span>
+                <select id="vis-core-shape" class="pill-select">
+                  <option value="sphere">Sun Sphere</option>
+                  <option value="icosahedron">Crystal</option>
+                  <option value="torus_knot">Torus Knot</option>
+                  <option value="octahedron">Diamond</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="vis-section">
+            <div class="vis-row-label">
+              <span>Core Glow</span>
+              <span id="vis-glow-val" class="vis-val">65%</span>
+            </div>
+            <input id="vis-glow" type="range" min="0.1" max="1.5" step="0.05" value="0.65" />
+            <div class="vis-layer-toggles">
+              <label class="vis-inline-check"><input id="vis-layer-slabs" type="checkbox" checked /><span>Slabs</span></label>
+              <label class="vis-inline-check"><input id="vis-layer-wave" type="checkbox" checked /><span>Wave</span></label>
+              <label class="vis-inline-check"><input id="vis-layer-stars" type="checkbox" checked /><span>Stars</span></label>
+              <label class="vis-inline-check"><input id="vis-layer-discs" type="checkbox" /><span>Gold Discs</span></label>
+              <label class="vis-inline-check"><input id="vis-layer-clusters" type="checkbox" /><span>Clusters</span></label>
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      <!-- Bottom Prompt Dock + Minimal Projection Pill -->
+      <footer class="bottom-zone">
+        <div id="voice-bar" hidden>
+          <div class="voice-bar-left">
+            <span id="voice-state-dot" class="voice-state-dot" aria-hidden="true"></span>
+            <span id="voice-activity"></span>
+          </div>
+          <div class="voice-bar-main">
+            <span id="voice-heard" aria-live="polite"></span>
+            <span id="voice-outcome" class="voice-outcome" hidden></span>
+          </div>
+          <div id="voice-actions" class="voice-bar-actions">
+            <button type="button" id="btn-voice-correct" class="voice-action-btn" hidden title="Edit the last prompt">Correct</button>
+            <button type="button" id="btn-voice-undo" class="voice-action-btn" hidden title="Undo last musical edit (Ctrl+Z)">Undo</button>
+          </div>
+        </div>
+        <div id="interim-caption" class="interim-caption" role="status" aria-live="polite"></div>
+
+        <div class="prompt-dock">
+          <div class="quick-chips">
+            <span class="chips-label">Click a prompt or type your own</span>
+            <button class="chip" data-prompt="We want some chords.">We want some chords</button>
+            <button class="chip" data-prompt="We want them to be kind of disco-y.">Kind of disco-y</button>
+            <button class="chip" data-prompt="D minor 7, 2 bars, into F major 7, into G.">Dm7 (2 bars) › Fmaj7 › G</button>
+            <button class="chip" data-prompt="Can you change the chords to more like an organ sound?">Organ sound</button>
+            <button class="chip" data-prompt="Let's bring in a bass line.">Bring in a bass line</button>
+            <button class="chip" data-prompt="Add an arpeggiator type thing, sparkling on top of everything.">Sparkling arp</button>
+            <button class="chip perform-chip" data-prompt="Add drums">Add drums</button>
+            <button class="chip perform-chip" data-prompt="Undo">Undo edit</button>
+            <button class="chip" data-prompt="Clean mix">Clean mix</button>
+          </div>
+
+          <div class="input-bar-wrap">
+            <form id="prompt-form" class="input-bar">
+              <button type="button" id="btn-hum" class="mic-btn" title="Hum a melody to turn it into synth notes (H)" aria-keyshortcuts="H">
+                🎵 Hum
+              </button>
+              <button type="button" id="btn-vocal" class="mic-btn" title="Count four beats, then record a synced vocal loop (V)" aria-keyshortcuts="V">
+                Record loop
+              </button>
+              <input
+                id="prompt-input"
+                type="text"
+                autocomplete="off"
+                placeholder='Type a request, e.g. “Add a funky bass line”'
+              />
+              <button type="submit" class="send-btn">Send</button>
+            </form>
+          </div>
+        </div>
+
+        <div id="status-pill" class="status-pill" title="Click to toggle Projection Mode (F)">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="status-text">Connecting to local studio…</span>
+          <span id="quantize-badge" class="quantize-badge hidden"></span>
+        </div>
+      </footer>
+
+      <!-- Slide-up Studio Drawer (hidden by default & hidden in Projection Mode) -->
+      <section id="studio-drawer" class="studio-drawer hidden" aria-label="Studio Mixer and Piano Roll">
+        <div class="drawer-topbar">
+          <div class="drawer-tabs">
+            <button type="button" class="sec-pill active" data-drawer-tab="mixer">🎚 Mixer</button>
+            <button type="button" class="sec-pill" data-drawer-tab="pianoroll">🎹 Piano Roll</button>
+          </div>
+          <div id="drawer-section-bar" class="drawer-section-bar"></div>
+          <button type="button" id="drawer-close-btn" class="mute-btn" title="Close Studio Drawer (D)">✕</button>
+        </div>
+
+        <div id="drawer-chord-strip" class="drawer-chord-strip"></div>
+
+        <div id="drawer-mixer" class="drawer-mixer"></div>
+
+        <div id="drawer-pianoroll" class="drawer-pianoroll hidden">
+          <div class="pr-toolbar">
+            <select id="pr-track-select" class="pill-select"></select>
+            <span id="pr-selected-label" class="pr-hint">Click any note bar to shift pitch, resize, or delete</span>
+            <div class="pr-actions">
+              <button type="button" id="pr-pitch-up" class="sec-pill">▲ +1st</button>
+              <button type="button" id="pr-pitch-down" class="sec-pill">▼ -1st</button>
+              <button type="button" id="pr-len-plus" class="sec-pill">+1/16</button>
+              <button type="button" id="pr-len-minus" class="sec-pill">-1/16</button>
+              <button type="button" id="pr-delete-note" class="sec-pill danger">Delete</button>
+            </div>
+          </div>
+          <div id="pr-grid" class="pr-grid"></div>
+        </div>
+      </section>
+    </div>
+
+    <div id="help-modal" class="setup-backdrop hidden" role="dialog" aria-modal="true" aria-label="Studio guide and keyboard shortcuts">
+      <div class="setup-card help-card">
+        <div class="setup-header">
+          <div>
+            <h2>Studio Guide &amp; Shortcuts</h2>
+            <p class="setup-sub">
+              Type a command or click a prompt to edit the loop. Hum maps pitches to notes. Record captures your own audio. Neither accepts spoken commands.
+            </p>
+          </div>
+          <button type="button" id="help-close-btn" class="mute-btn" title="Close (Esc)">✕</button>
+        </div>
+
+        <div class="help-section">
+          <div class="steps-title">Things to type</div>
+          <div class="help-examples">
+            <span>“Add a funky bass line”</span>
+            <span>“Make it disco-y with 909 drums”</span>
+
+            <span>“Switch to organ”</span>
+            <span>“Mute the drums” / “Solo the bass”</span>
+            <span>“Slow down a bit” / “Set tempo to 118”</span>
+            <span>“Add a sparkling arpeggiator on top”</span>
+
+
+          </div>
+        </div>
+
+        <div class="help-section help-shortcuts">
+          <div class="steps-title">Keyboard Shortcuts</div>
+          <div class="shortcut-grid">
+            <div><kbd>Shift</kbd>+<kbd>Space</kbd></div><div>Play / pause studio transport</div>
+            <div><kbd>H</kbd></div><div>Hum a melody › synth lead notes</div>
+            <div><kbd>V</kbd></div><div>4-beat count-in › record vocal loop</div>
+            <div><kbd>D</kbd> / <kbd>G</kbd></div><div>Toggle Studio Mixer/Piano Roll / 3D Visuals</div>
+            <div><kbd>T</kbd></div><div>Open step-by-step Song Tutorials (6 genres)</div>
+            <div><kbd>J</kbd> / <kbd>F</kbd></div><div>Toggle JSON Log / Full-screen Projection</div>
+            <div><kbd>Ctrl</kbd>+<kbd>Z</kbd></div><div>Undo (<code>Ctrl+Shift+Z</code> to Redo)</div>
+            <div><kbd>-</kbd> / <kbd>=</kbd></div><div>Zoom 3D camera out / in (or scroll wheel)</div>
+          </div>
+        </div>
+
+        <div class="setup-actions">
+          <button type="button" id="help-done-btn" class="send-btn">Got it</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

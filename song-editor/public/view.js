@@ -1,0 +1,108 @@
+import * as THREE from '/vendor/three.module.js';
+import { describe } from './landscape.js';
+import { createWorld, hues } from './flight.js';
+import { patches, clamp } from './song.js';
+
+export const tone = (t) => hues[t.audio ? 'vocals' : patches[t.inst][1]];
+export const $ = (id) => document.getElementById(id);
+export function el(tag, cls = '', text = '') {
+  const node = document.createElement(tag);
+  node.className = cls;
+  node.textContent = text;
+  return node;
+}
+export function btn(text, click, cls = '') {
+  const b = el('button', cls, text);
+  b.onclick = click;
+  return b;
+}
+export function view() {
+  const canvas = $('scene');
+  let world,
+    worldName,
+    renderer,
+    last = performance.now();
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+    new ResizeObserver(() => renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)).observe(
+      canvas,
+    );
+  } catch {
+    $('land').textContent = 'WebGL 2 unavailable · editor remains usable';
+  }
+  return {
+    change(text) {
+      if (!renderer || text === worldName) return;
+      worldName = text;
+      const d = describe(text);
+      $('land').textContent = 'Procedural · ' + d.label;
+      world?.dispose();
+      world = createWorld(renderer, d);
+    },
+    note(e) {
+      world?.note(e);
+    },
+    clear() {
+      if (world) {
+        world.events.forEach((e) => world.releaseEvent(e));
+        world.events = [];
+      }
+    },
+    draw(clock, playing, metrics, speed) {
+      const now = performance.now(),
+        dt = Math.min(0.12, (now - last) / 1000);
+      last = now;
+      world?.frame({ clock, playing, dt, metrics, speed, zoom: 1 });
+    },
+  };
+}
+export function paintNotes(canvas, notes, beats, min, span, color) {
+  const w = canvas.width,
+    h = canvas.height,
+    c = canvas.getContext('2d');
+  c.fillStyle = color;
+  for (const n of notes)
+    c.fillRect(
+      (n.at * w) / beats,
+      4 + (1 - (n.midi - min + 1) / span) * (h - 10),
+      Math.max(2, (n.len * w) / beats - 1),
+      3,
+    );
+}
+const peaks = new WeakMap();
+export function waveform(canvas, buffer, start = 0, length = buffer.duration, selection = null) {
+  const ctx = canvas.getContext('2d'),
+    w = canvas.width,
+    h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  let cache = peaks.get(buffer);
+  if (!cache) {
+    const size = 128;
+    cache = new Float32Array(Math.ceil(buffer.length / size));
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const data = buffer.getChannelData(c);
+      for (let i = 0; i < data.length; i += size) {
+        let max = 0;
+        for (let j = i; j < Math.min(i + size, data.length); j++) max = Math.max(max, Math.abs(data[j]));
+        cache[i / size] = Math.max(cache[i / size], max);
+      }
+    }
+    peaks.set(buffer, cache);
+  }
+  const left = (start / buffer.duration) * cache.length,
+    step = ((length / buffer.duration) * cache.length) / w;
+  ctx.fillStyle = hues.vocals;
+  for (let i = 0; i < w; i++) {
+    let max = 0;
+    for (let j = Math.floor(left + i * step); j < Math.min(cache.length, left + (i + 1) * step); j++)
+      max = Math.max(max, cache[j]);
+    const v = clamp(max * 1.7, 0.02, 1);
+    ctx.fillRect(i, ((1 - v) * h) / 2, 1, Math.max(1, v * h));
+  }
+  if (selection) {
+    ctx.fillStyle = '#0b0f1ab8';
+    ctx.fillRect(0, 0, (selection.offset / buffer.duration) * w, h);
+    ctx.fillRect(((selection.offset + selection.length) / buffer.duration) * w, 0, w, h);
+  }
+}

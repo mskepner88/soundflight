@@ -1,0 +1,14 @@
+{
+  "name": "soundflight",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "editor": "node song-editor/serve.mjs",
+    "test": "node --test test/*.test.mjs song-editor/test/*.test.mjs"
+  },
+  "dependencies": { "three": "0.172.0", "ws": "8.23.4" }
+}
