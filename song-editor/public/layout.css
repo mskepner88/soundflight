@@ -1,0 +1,623 @@
+/* All views use the same world canvas, transport and score. */
+header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 11px;
+  border-bottom: 1px solid var(--rule);
+}
+.project,
+.files,
+#layouts,
+#layouts button,
+.transport,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.files {
+  justify-content: end;
+}
+.project .brand {
+  flex-shrink: 0;
+}
+#layouts {
+  background: #0a1019;
+  border: 1px solid #2c3442;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+#layouts svg {
+  width: 17px;
+  stroke-width: 1.55;
+}
+#layouts button {
+  padding: 7px 13px;
+  background: none;
+  border-color: transparent;
+  color: var(--muted);
+}
+#layouts button:hover {
+  color: var(--text);
+  background: #1b2230;
+}
+#layouts [aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #66543b;
+  background: #352f29;
+}
+#saved,
+.counter,
+.actions button,
+.files button {
+  white-space: nowrap;
+}
+nav {
+  justify-content: space-between;
+}
+.transport,
+.actions {
+  flex-wrap: wrap;
+}
+.transport {
+  flex: 1 0 auto;
+}
+#part-info {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 25%;
+}
+#editor,
+#arrange,
+#instrument,
+#audio,
+main {
+  min-width: 0;
+}
+#part-info,
+#section-name,
+#track-name {
+  min-width: 0;
+}
+.pin {
+  background: var(--panel);
+}
+#roll-head {
+  z-index: 3;
+}
+#roll-head:before {
+  display: none;
+}
+#roll-head {
+  box-shadow: 0 0 5px #ffda9177;
+}
+#head {
+  box-shadow: 0 0 5px #ffda9177;
+}
+#barline {
+  overflow: hidden;
+}
+#section-controls button,
+#note-tools button {
+  white-space: nowrap;
+}
+#section-name,
+#track-name {
+  text-overflow: ellipsis;
+}
+#notice {
+  pointer-events: none;
+}
+#scene {
+  position: absolute;
+  inset: 0;
+}
+#land {
+  max-width: calc(100% - 40px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#world-form {
+  min-width: 0;
+}
+body.expanded {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
+}
+body.expanded #sky {
+  height: auto;
+}
+.expanded nav {
+  position: static;
+}
+.expanded #sky {
+  min-height: 160px;
+}
+.expanded #expand {
+  white-space: nowrap;
+}
+
+/* The flight owns the left column. Only the score pane scrolls vertically. */
+body.split {
+  display: grid;
+  height: 100dvh;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: 'header header' 'sky controls' 'sky score';
+  --h: clamp(36px, 5.2dvh, 62px);
+}
+.split header {
+  grid-area: header;
+}
+.split #sky {
+  grid-area: sky;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.split nav {
+  grid-area: controls;
+  position: static;
+  padding-inline: 16px;
+  z-index: auto;
+}
+.split main {
+  grid-area: score;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.split #arrange {
+  flex: none;
+}
+.split #lanes {
+  max-height: clamp(165px, 37dvh, 560px);
+}
+.split #editor,
+.split #instrument {
+  flex: auto;
+  display: flex;
+  flex-direction: column;
+}
+.split #roll {
+  flex: 1 0 170px;
+  min-height: 170px;
+  height: auto;
+}
+.split #editor .tools {
+  flex: none;
+}
+.split #preview {
+  height: clamp(125px, 23dvh, 380px);
+}
+.split #audio-info {
+  padding-bottom: 14px;
+}
+.split #sky::after {
+  background: linear-gradient(#0309164a, transparent 18%, transparent 72%, #05091299);
+}
+.split .sky-controls {
+  bottom: 20px;
+  display: block;
+}
+.split #world-form {
+  width: 100%;
+  padding: 7px 7px 7px 16px;
+  gap: 10px;
+  border-radius: 12px;
+}
+.split #world {
+  font-size: 14px;
+}
+.split #world-form button {
+  padding-inline: 17px;
+}
+.split .glass {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+}
+.split #land {
+  top: 20px;
+  padding: 8px 12px;
+}
+.split .track.active .pick,
+.split #edit-heading {
+  color: var(--tone);
+}
+.split .track.active {
+  background: color-mix(in srgb, var(--tone) 9%, var(--panel));
+}
+.split .tools {
+  padding: 12px 0;
+}
+.split #section-controls {
+  padding-bottom: 15px;
+}
+.split #editor > .tools {
+  padding-top: 16px;
+}
+.split .meter {
+  width: clamp(50px, 4vw, 110px);
+}
+.split .counter {
+  padding-inline: 5px;
+}
+.split #now {
+  min-width: 0;
+}
+.split .actions {
+  margin-left: auto;
+}
+
+@container (width < 990px) {
+  #note-tools .dim {
+    display: none;
+  }
+  .tools {
+    gap: 7px;
+  }
+}
+@container (width < 820px) {
+  #section-range {
+    display: none;
+  }
+  #track-name,
+  #section-name {
+    width: 108px;
+  }
+  #part-info {
+    max-width: 18%;
+  }
+  #lanes {
+    --rail: 186px;
+  }
+  .track,
+  .corner {
+    padding-inline: 7px;
+  }
+  .track input[type='range'] {
+    width: 43px;
+  }
+}
+@container (width < 710px) {
+  #part-info {
+    display: none;
+  }
+  .tools button,
+  .tools select {
+    padding-inline: 8px;
+  }
+  #section-name,
+  #track-name {
+    width: 96px;
+  }
+  #note-tools input {
+    width: 55px;
+  }
+  #note-tools {
+    gap: 7px;
+  }
+}
+@container (width < 610px) {
+  #summary {
+    display: none;
+  }
+  #section-name,
+  #track-name {
+    width: 82px;
+  }
+  #lanes {
+    --rail: 168px;
+  }
+  .track input[type='range'] {
+    width: 36px;
+  }
+  .track {
+    gap: 3px;
+  }
+  .tools label {
+    gap: 4px;
+  }
+  #bars {
+    width: 46px;
+  }
+  #note-tools input {
+    width: 48px;
+  }
+  #editor > .tools .grow {
+    display: none;
+  }
+  #editor > .tools {
+    justify-content: space-between;
+  }
+  #patch {
+    max-width: 100px;
+  }
+}
+@media (max-width: 2110px) {
+  .split nav {
+    gap: 7px;
+  }
+  .split nav button:not(#play, #stop) {
+    padding-inline: 9px;
+  }
+  .split .tempo {
+    margin-left: 0;
+  }
+}
+@media (max-width: 1950px) {
+  .split nav .meter,
+  .split nav .dim {
+    display: none;
+  }
+}
+@media (max-width: 1750px) {
+  .split #now {
+    max-width: 118px;
+  }
+  .split .counter {
+    padding: 0;
+  }
+  .split .transport,
+  .split .actions {
+    gap: 6px;
+  }
+  .split nav button:not(#play, #stop) {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 1580px) {
+  .split nav {
+    padding-block: 8px;
+  }
+  .split .transport {
+    width: 100%;
+  }
+  .split .actions {
+    margin: 0;
+    width: 100%;
+  }
+  .split #add-instrument {
+    margin-left: auto;
+  }
+  .split nav .meter {
+    display: block;
+    flex: 1;
+    max-width: 150px;
+  }
+  .split .tempo {
+    margin-left: auto;
+  }
+  .split #now {
+    max-width: 160px;
+  }
+  .split #section-controls,
+  .split #editor > .tools,
+  .split .tools {
+    padding-block: 9px;
+  }
+  .split .tools {
+    gap: 7px;
+  }
+}
+@media (max-width: 1320px) {
+  .split nav .meter {
+    display: none;
+  }
+  .split main,
+  .split nav {
+    padding-inline: 11px;
+  }
+  .split .tools {
+    gap: 6px;
+  }
+  #layouts button {
+    padding-inline: 9px;
+  }
+  .brand {
+    margin-right: 0;
+  }
+  #title {
+    max-width: 145px;
+  }
+  #saved {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  header {
+    padding-inline: 10px;
+  }
+  .files button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 1039px) {
+  #layouts {
+    display: none;
+  }
+  header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 920px) {
+  .transport {
+    flex-wrap: wrap;
+    flex: 1 1 auto;
+  }
+  nav {
+    gap: 6px;
+  }
+  .actions {
+    margin-left: auto;
+  }
+}
+@media (max-width: 680px) {
+  header {
+    display: flex;
+    gap: 7px;
+  }
+  .project,
+  .files {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #title {
+    width: 132px;
+  }
+  .files {
+    justify-content: flex-start;
+  }
+  .actions {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .actions button {
+    padding: 7px 6px;
+  }
+  .tempo {
+    margin-left: auto;
+    gap: 4px;
+  }
+  .transport {
+    width: 100%;
+    gap: 6px;
+  }
+  #part-info {
+    display: none;
+  }
+  #world-form,
+  .glass {
+    gap: 4px;
+  }
+  #track-name,
+  #section-name {
+    width: 98px;
+  }
+}
+.sections button.short,
+.sections button.short:enabled:hover {
+  font-size: 11px;
+  padding-inline: 3px;
+  text-align: center;
+}
+@media (max-width: 660px) {
+  #summary {
+    display: none;
+  }
+  :root {
+    --rail: 174px;
+  }
+  .track {
+    gap: 4px;
+  }
+  .track input[type='range'] {
+    width: 44px;
+  }
+  #sky {
+    min-height: 210px;
+  }
+  .sky-controls {
+    flex-direction: column-reverse;
+    gap: 6px;
+  }
+  .glass {
+    align-self: end;
+  }
+  #world {
+    min-width: 0;
+  }
+  .actions {
+    margin: 0;
+    width: 100%;
+  }
+  #add-instrument {
+    margin-left: auto;
+  }
+  .meter {
+    display: none;
+  }
+  #section-controls .grow {
+    display: none;
+  }
+  #arrange .tools,
+  #editor .tools {
+    padding-block: 8px;
+  }
+}
+@media (max-width: 420px) {
+  #section-name {
+    width: 82px;
+  }
+  #section-controls label {
+    gap: 4px;
+  }
+  #bars {
+    width: 44px;
+  }
+  #land {
+    max-width: calc(100% - 20px);
+  }
+}
+@media (max-height: 750px) {
+  .split {
+    --h: 34px;
+  }
+  .split #roll {
+    min-height: 155px;
+    flex-basis: 155px;
+  }
+  .split #section-controls,
+  .split #editor > .tools,
+  .split .tools {
+    padding-block: 6px;
+  }
+}
+
+/* One-click worlds, under the scene label. */
+#worlds {
+  position: absolute;
+  top: 50px;
+  left: 20px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+}
+#worlds button {
+  padding: 5px 11px;
+  font-size: 12px;
+  background: #0b111ec9;
+  backdrop-filter: blur(16px);
+  border-color: #ffffff2a;
+}
+#worlds button:hover {
+  background: #1b2230;
+}
+#worlds [aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #66543b;
+  background: #352f29;
+}
+.split #worlds {
+  top: 62px;
+}
+@media (max-width: 660px) {
+  #worlds {
+    top: 46px;
+    left: 10px;
+  }
+}

@@ -1,9 +1,11 @@
 // Modified for the Soundflight local review edition. See NOTICES.md at the project root.
 // Soundflight PCM and ZIP encoders. Assemble ZIP as a Blob to avoid duplicating the entire archive.
-export function encodeAudioBufferToWav(audioBuffer) {
+export function encodeAudioBufferToWav(audioBuffer, startFrame = 0) {
   const numChannels = Math.min(2, audioBuffer.numberOfChannels || 2);
   const sampleRate = audioBuffer.sampleRate || 44100;
-  const numFrames = audioBuffer.length;
+  if (!Number.isInteger(startFrame) || startFrame < 0 || startFrame >= audioBuffer.length)
+    throw Error('Invalid PCM render window.');
+  const numFrames = audioBuffer.length - startFrame;
   const bytesPerSample = 2; // 16-bit PCM
   const blockAlign = numChannels * bytesPerSample;
   const dataSize = numFrames * blockAlign;
@@ -36,7 +38,7 @@ export function encodeAudioBufferToWav(audioBuffer) {
   let offset = 44;
   for (let i = 0; i < numFrames; i++) {
     for (let ch = 0; ch < numChannels; ch++) {
-      const sample = Math.max(-1, Math.min(1, channels[ch][i]));
+      const sample = Math.max(-1, Math.min(1, channels[ch][startFrame + i]));
       view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
       offset += 2;
     }

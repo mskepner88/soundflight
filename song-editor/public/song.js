@@ -1,4 +1,6 @@
 import { initialWorld } from './landscape.js';
+const flyerFormationKeys = ['center', 'weave', 'left', 'right'];
+const flyerTrailKeys = ['auto', 'stardust', 'rainbow', 'fire', 'neon', 'none'];
 export const patches = {
   fm_rhodes: ['Rhodes', 'harmony', 4],
   disco_piano: ['Piano', 'harmony', 0],
@@ -23,6 +25,99 @@ export const drums = {
   46: 'Open hat',
   48: 'High tom',
 };
+export const visualRoles = [
+  ['vocals', 'Vocals'],
+  ['drums', 'Drums'],
+  ['bass', 'Bass'],
+  ['harmony', 'Synths / Harmony'],
+  ['lead', 'Lead'],
+  ['arp', 'Arp / Pluck'],
+];
+export const visualShapes = [
+  ['auto', 'Auto (by role)'],
+  ['orb', 'Glow orb'],
+  ['ring', 'Ground ring'],
+  ['pillar', 'Light pillar'],
+  ['spark', 'Rising spark'],
+  ['off', 'Hidden'],
+];
+export const visualLanes = [
+  ['auto', 'Auto'],
+  ['left', 'Left'],
+  ['center', 'Center'],
+  ['right', 'Right'],
+  ['wide', 'Wide stereo'],
+  ['custom', 'Custom X'],
+];
+export const visualHeights = [
+  ['auto', 'Auto'],
+  ['ground', 'Ground'],
+  ['low', 'Low'],
+  ['mid', 'Mid'],
+  ['high', 'High'],
+  ['custom', 'Custom Y'],
+];
+export const visualReacts = [
+  ['spectral', 'Follow tone'],
+  ['transient', 'Punch on hits'],
+  ['pulse', 'Steady pulse'],
+];
+const rolePresets = {
+  vocals: { shape: 'orb', lane: 'center', height: 'high', distance: 56, spread: 0.9, size: 1.1, rate: 0.12, sensitivity: 1.15, drift: 1.0, react: 'spectral' },
+  drums: { shape: 'auto', lane: 'wide', height: 'low', distance: 60, spread: 1.2, size: 1.15, rate: 0.09, sensitivity: 1.25, drift: 1.1, react: 'transient' },
+  bass: { shape: 'ring', lane: 'center', height: 'ground', distance: 76, spread: 0.7, size: 1.15, rate: 0.16, sensitivity: 1.1, drift: 0.8, react: 'spectral' },
+  harmony: { shape: 'pillar', lane: 'wide', height: 'mid', distance: 64, spread: 1.4, size: 1.05, rate: 0.16, sensitivity: 1.0, drift: 0.9, react: 'spectral' },
+  lead: { shape: 'orb', lane: 'wide', height: 'high', distance: 54, spread: 1.3, size: 1.0, rate: 0.11, sensitivity: 1.1, drift: 1.1, react: 'spectral' },
+  arp: { shape: 'spark', lane: 'wide', height: 'mid', distance: 52, spread: 1.5, size: 0.95, rate: 0.09, sensitivity: 1.15, drift: 1.4, react: 'transient' },
+};
+export function guessRole(name = '') {
+  const s = String(name).toLowerCase();
+  if (/\b(drum|drums|kick|snare|perc|percussion|beat|hat|kit|cymbal)\b/.test(s)) return 'drums';
+  if (/\b(bass|sub|808)\b/.test(s)) return 'bass';
+  if (/\b(vocal|vocals|vox|voice|sing|choir|acapella|lyric)\b/.test(s)) return 'vocals';
+  if (/\b(arp|pluck|seq)\b/.test(s)) return 'arp';
+  if (/\b(lead|melody|solo|guitar|brass)\b/.test(s)) return 'lead';
+  if (/\b(other|synth|synths|pad|pads|key|keys|piano|chord|chords|harm|harmony|string|strings|inst|instrumental)\b/.test(s))
+    return 'harmony';
+  return 'vocals';
+}
+export function visualPreset(role = 'vocals') {
+  const r = Object.hasOwn(rolePresets, role) ? role : 'vocals';
+  return { role: r, color: '', x: 0, y: 0, ...rolePresets[r] };
+}
+export function resolveVisual(track) {
+  const baseRole =
+    track?.visual?.role ||
+    (track?.audio ? guessRole((track.name || '') + ' ' + (track.file || '')) : patches[track?.inst]?.[1] || 'lead');
+  const base = track?.audio
+    ? visualPreset(baseRole)
+    : {
+        role: baseRole,
+        color: '',
+        shape: 'auto',
+        lane: 'auto',
+        x: 0,
+        height: 'auto',
+        y: 0,
+        distance: 56,
+        spread: 1,
+        size: 1,
+        rate: 0.14,
+        sensitivity: 1,
+        drift: 1,
+        react: 'spectral',
+      };
+  return { ...base, ...(track?.visual || {}), role: baseRole };
+}
+export function resolveFlyer(song) {
+  const f = song?.flyer || {};
+  return {
+    prompt: typeof f.prompt === 'string' ? f.prompt : '',
+    scale: Number.isFinite(f.scale) ? f.scale : 1,
+    formation: flyerFormationKeys.includes(f.formation) ? f.formation : 'center',
+    trail: flyerTrailKeys.includes(f.trail) ? f.trail : 'auto',
+  };
+}
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const uid = () => crypto.randomUUID();
 export const pitch = (m) =>
@@ -144,6 +239,14 @@ export function validate(song) {
       name(song.world) &&
       num(song.speed, 0, 3),
   );
+  if (song.flyer !== undefined) {
+    const f = song.flyer;
+    check(f && typeof f === 'object' && Object.getPrototypeOf(f) === Object.prototype);
+    if (f.prompt !== undefined) check(typeof f.prompt === 'string' && f.prompt.length <= 300);
+    if (f.scale !== undefined) check(num(f.scale, 0.4, 2.5));
+    if (f.formation !== undefined) check(flyerFormationKeys.includes(f.formation));
+    if (f.trail !== undefined) check(flyerTrailKeys.includes(f.trail));
+  }
   check(
     Array.isArray(song.tracks) &&
       song.tracks.length <= 48 &&
@@ -174,6 +277,24 @@ export function validate(song) {
     else {
       check(Object.hasOwn(patches, t.inst));
       parts.add(t.id);
+    }
+    if (t.visual !== undefined) {
+      const v = t.visual;
+      check(v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype);
+      if (v.role !== undefined) check(Object.hasOwn(rolePresets, v.role));
+      if (v.color !== undefined) check(typeof v.color === 'string' && /^($|#[0-9a-f]{6}$)/i.test(v.color));
+      if (v.shape !== undefined) check(visualShapes.some(([k]) => k === v.shape));
+      if (v.lane !== undefined) check(visualLanes.some(([k]) => k === v.lane));
+      if (v.height !== undefined) check(visualHeights.some(([k]) => k === v.height));
+      if (v.react !== undefined) check(visualReacts.some(([k]) => k === v.react));
+      if (v.x !== undefined) check(num(v.x, -24, 24));
+      if (v.y !== undefined) check(num(v.y, -10, 14));
+      if (v.distance !== undefined) check(num(v.distance, 28, 120));
+      if (v.spread !== undefined) check(num(v.spread, 0, 2.5));
+      if (v.size !== undefined) check(num(v.size, 0.3, 2.5));
+      if (v.rate !== undefined) check(num(v.rate, 0.06, 0.5));
+      if (v.sensitivity !== undefined) check(num(v.sensitivity, 0.2, 3));
+      if (v.drift !== undefined) check(num(v.drift, 0, 2.5));
     }
   }
   let count = 0;

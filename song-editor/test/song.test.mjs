@@ -11,9 +11,13 @@ import {
   section,
   resizeSection,
   uid,
+  guessRole,
+  visualPreset,
+  resolveVisual,
 } from '../public/song.js';
 import { pack, unpack } from '../public/storage.js';
 import { midi } from '../public/midi.js';
+import { describeFlyer } from '../public/flyer-spec.js';
 
 function fixture() {
   const s = fresh();
@@ -191,4 +195,58 @@ test('a multi-minute audio file can be scored to its end without slicing or movi
   assert.equal(a.offset, 2);
   assert.equal(a.start, 0.5);
   assert.equal(a.length, 209.8);
+});
+
+test('track flight visuals guess stem roles, validate bounds, and round-trip in .flight files', async () => {
+  assert.equal(guessRole('demo-drums.wav'), 'drums');
+  assert.equal(guessRole('demo-bass.wav'), 'bass');
+  assert.equal(guessRole('demo-other.wav'), 'harmony');
+  assert.equal(guessRole('demo-vocals.wav'), 'vocals');
+  assert.equal(guessRole('tone.wav'), 'vocals');
+
+  const s = fixture(),
+    a = audio(s);
+  a.name = 'Drums';
+  a.file = 'demo-drums.wav';
+  assert.equal(resolveVisual(a).role, 'drums');
+  a.visual = { ...visualPreset('drums'), color: '#ff55aa', lane: 'custom', x: -12.5, height: 'high', size: 1.5 };
+  validate(s);
+
+  const restored = await unpack(pack(s, new Map([[a.id, { blob: new Blob([new Uint8Array(16)]) }]])));
+  const ra = restored.song.tracks.find((t) => t.id === a.id);
+  assert.equal(ra.visual.color, '#ff55aa');
+  assert.equal(ra.visual.x, -12.5);
+
+  a.visual.color = 'not-a-hex';
+  assert.throws(() => validate(s));
+  a.visual.color = '#ff55aa';
+  a.visual.x = 999;
+  assert.throws(() => validate(s));
+});
+
+test('flyer prompt parser and song.flyer validation support presets and custom descriptions', () => {
+  assert.equal(describeFlyer(''), null);
+  const uni = describeFlyer('White winged unicorn with rainbow mane');
+  assert.equal(uni.kind, 'unicorn');
+  assert.equal(uni.hasHorn, true);
+  assert.equal(uni.hasWings, true);
+  assert.equal(uni.rainbow, true);
+
+  const hero = describeFlyer('Superman with blue suit and crimson cape');
+  assert.equal(hero.kind, 'hero');
+  assert.equal(hero.hasCape, true);
+  assert.equal(hero.primary, '#2563eb');
+  assert.equal(hero.secondary, '#e63946');
+
+  const custom = describeFlyer('Giant neon purple flying car');
+  assert.equal(custom.kind, 'craft');
+  assert.equal(custom.isCar, true);
+  assert.equal(custom.scale, 1.45);
+  assert.equal(custom.primary, '#a855f7');
+
+  const s = fixture();
+  s.flyer = { prompt: 'White winged unicorn', scale: 1.2, formation: 'weave', trail: 'rainbow' };
+  validate(s);
+  s.flyer.scale = 9;
+  assert.throws(() => validate(s));
 });

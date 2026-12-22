@@ -7,10 +7,16 @@ export function timeline({ song, assets, section, track, choose, seek, mix }) {
     map = layout(song);
   const { duration, sections, spb } = map;
   const rail = parseInt(getComputedStyle(grid).getPropertyValue('--rail'));
+  const split = document.body.classList.contains('split');
   const min = Math.max(
-    ...sections.map(({ s }) => (Math.min(95, s.name.length * 6 + 12) * duration) / (s.bars * 4 * spb)),
+    ...sections.map(
+      ({ s }) => (Math.min(split ? 30 : 95, s.name.length * 6 + 12) * duration) / (s.bars * 4 * spb),
+    ),
   );
-  const width = Math.min(100000, Math.max(480, panel.clientWidth - rail, min) * Number($('zoom').value));
+  const width = Math.min(
+    100000,
+    Math.max(split ? 400 : 480, panel.clientWidth - rail, min) * Number($('zoom').value),
+  );
   const px = (s) => (s * width) / duration;
   const old = [panel.scrollLeft, panel.scrollTop];
   grid.replaceChildren();
@@ -48,9 +54,10 @@ export function timeline({ song, assets, section, track, choose, seek, mix }) {
     node.style.width = px(len) + 'px';
   };
   for (const { s, sec, end } of sections) {
-    const b = btn(s.name, () => choose(s, track, sec), section === s ? 'current' : '');
+    const b = btn(s.name, () => choose(s, track, sec), section() === s ? 'current' : '');
     b.title = s.name + ' · ' + s.bars + ' bars';
     b.dataset.section = s.id;
+    if (px(end - sec) < 56) b.classList.add('short');
     place(b, sec, end - sec);
     titles.append(b);
   }
@@ -58,7 +65,7 @@ export function timeline({ song, assets, section, track, choose, seek, mix }) {
   const indicators = new Map();
   for (const t of song.tracks) {
     const ctrl = el('div', 'track' + (t === track ? ' active' : ''));
-    const pick = btn('', () => choose(section, t), 'pick');
+    const pick = btn('', () => choose(section(), t), 'pick');
     pick.append(el('i'), el('span', '', t.name));
     pick.title = t.name;
     pick.setAttribute('aria-label', 'Edit ' + t.name);
@@ -89,12 +96,12 @@ export function timeline({ song, assets, section, track, choose, seek, mix }) {
       if (e.target === lane) cue(e);
     };
     function clip(sec, len, part, empty = false) {
-      const selected = t === track && (!part || part === section);
+      const selected = t === track && (!part || part === section());
       const b = btn(
         '',
         (e) =>
           choose(
-            part || section,
+            part || section(),
             t,
             !part && e.detail
               ? Math.max(0, ((e.clientX - ruler.getBoundingClientRect().left) * duration) / width)
@@ -117,7 +124,7 @@ export function timeline({ song, assets, section, track, choose, seek, mix }) {
     }
     if (t.audio) {
       const c = clip(t.start, t.length, null);
-      waveform(c, assets.get(t.id).buffer, t.offset, t.length);
+      waveform(c, assets.get(t.id).buffer, t.offset, t.length, null, tone(t));
     } else {
       const pitches = sections.flatMap(({ s }) => (s.parts[t.id] || []).map((n) => n.midi));
       const min = Math.min(...pitches) - 1,
@@ -135,9 +142,16 @@ export function timeline({ song, assets, section, track, choose, seek, mix }) {
   panel.scrollLeft = old[0];
   panel.scrollTop = old[1];
   return {
+    highlight() {
+      const id = section().id;
+      for (const title of titles.children) title.classList.toggle('current', title.dataset.section === id);
+      for (const block of grid.querySelectorAll('.clip[data-part]')) {
+        block.classList.toggle('selected', block.dataset.track === track.id && block.dataset.part === id);
+      }
+    },
     position(s, follow) {
       const x = px(s);
-      head.style.left = rail + x + 'px';
+      head.style.left = rail + Math.min(width - 1, x) + 'px';
       if (follow && (x < panel.scrollLeft || x + rail - panel.scrollLeft > panel.clientWidth - 15))
         panel.scrollLeft = Math.max(0, x - 40);
     },

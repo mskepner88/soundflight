@@ -1,9 +1,12 @@
 import * as THREE from '/vendor/three.module.js';
 import { describe } from './landscape.js';
 import { createWorld, hues } from './flight.js';
-import { patches, clamp } from './song.js';
+import { patches, clamp, resolveVisual } from './song.js';
 
-export const tone = (t) => hues[t.audio ? 'vocals' : patches[t.inst][1]];
+export const tone = (t) => {
+  const v = resolveVisual(t);
+  return v.color || hues[v.role] || hues.lead;
+};
 export const $ = (id) => document.getElementById(id);
 export function el(tag, cls = '', text = '') {
   const node = document.createElement(tag);
@@ -20,7 +23,10 @@ export function view() {
   const canvas = $('scene');
   let world,
     worldName,
+    flyerKey = '',
+    flyerConfig = null,
     renderer,
+    drag = null,
     last = performance.now();
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -31,14 +37,71 @@ export function view() {
   } catch {
     $('land').textContent = 'WebGL 2 unavailable · editor remains usable';
   }
+  const syncResetBtn = () => {
+    const b = $('reset-view');
+    if (!b || !world) return;
+    const s = world.getCameraState();
+    b.hidden = Math.abs(s.tYaw) < 0.01 && Math.abs(s.tPitch) < 0.01 && Math.abs(s.tDist - 1) < 0.02;
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !world) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    canvas.classList.add('dragging');
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id || !world) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    world.orbit(-dx * 0.0085, dy * 0.0065);
+    syncResetBtn();
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    canvas.classList.remove('dragging');
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (!world) return;
+      e.preventDefault();
+      world.dolly(Math.exp(e.deltaY * 0.0012));
+      syncResetBtn();
+    },
+    { passive: false },
+  );
+  canvas.addEventListener('dblclick', () => {
+    world?.resetCamera();
+    syncResetBtn();
+  });
   return {
     change(text) {
       if (!renderer || text === worldName) return;
+      const prevCam = world?.getCameraState();
       worldName = text;
       const d = describe(text);
       $('land').textContent = 'Procedural · ' + d.label;
       world?.dispose();
       world = createWorld(renderer, d);
+      if (flyerConfig) world.setFlyer(flyerConfig);
+      if (prevCam) world.setCameraState(prevCam);
+      syncResetBtn();
+    },
+    flyer(config) {
+      const key = JSON.stringify(config || {});
+      if (key === flyerKey) return;
+      flyerKey = key;
+      flyerConfig = config;
+      world?.setFlyer(config);
+    },
+    resetCamera() {
+      world?.resetCamera();
+      syncResetBtn();
     },
     note(e) {
       world?.note(e);
@@ -71,7 +134,7 @@ export function paintNotes(canvas, notes, beats, min, span, color) {
     );
 }
 const peaks = new WeakMap();
-export function waveform(canvas, buffer, start = 0, length = buffer.duration, selection = null) {
+export function waveform(canvas, buffer, start = 0, length = buffer.duration, selection = null, color = hues.vocals) {
   const ctx = canvas.getContext('2d'),
     w = canvas.width,
     h = canvas.height;
@@ -92,7 +155,7 @@ export function waveform(canvas, buffer, start = 0, length = buffer.duration, se
   }
   const left = (start / buffer.duration) * cache.length,
     step = ((length / buffer.duration) * cache.length) / w;
-  ctx.fillStyle = hues.vocals;
+  ctx.fillStyle = color;
   for (let i = 0; i < w; i++) {
     let max = 0;
     for (let j = Math.floor(left + i * step); j < Math.min(cache.length, left + (i + 1) * step); j++)

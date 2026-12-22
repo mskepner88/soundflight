@@ -2,6 +2,7 @@ import * as T from '/vendor/three.module.js';
 import { landscape } from './landscape.js';
 import { atmosphere } from './atmosphere.js';
 import { terrain, span } from './terrain.js';
+import { FlyerActor } from './flyer.js';
 
 export const hues = {
   drums: '#ffab65',
@@ -51,7 +52,31 @@ export class Flight {
     this.serial = 0;
     this.slowFrames = 0;
     this.reduced = renderer.getPixelRatio() < 0.9;
+    this.flyer = null;
+    this.cam = { yaw: 0, pitch: 0, dist: 1, tYaw: 0, tPitch: 0, tDist: 1 };
     this.loadSections();
+  }
+  orbit(dYaw, dPitch) {
+    this.cam.tYaw += dYaw;
+    this.cam.tPitch = T.MathUtils.clamp(this.cam.tPitch + dPitch, -0.95, 1.15);
+  }
+  dolly(factor) {
+    this.cam.tDist = T.MathUtils.clamp(this.cam.tDist * factor, 0.35, 2.4);
+  }
+  resetCamera() {
+    this.cam.tYaw = 0;
+    this.cam.tPitch = 0;
+    this.cam.tDist = 1;
+  }
+  getCameraState() {
+    return { ...this.cam };
+  }
+  setCameraState(s) {
+    if (s) Object.assign(this.cam, s);
+  }
+  setFlyer(config) {
+    this.flyer?.dispose();
+    this.flyer = config?.prompt ? new FlyerActor(this.scene, this.map, config) : null;
   }
   loadSections() {
     const current = Math.floor(this.distance / span);
@@ -71,19 +96,65 @@ export class Flight {
     for (const [i, chunk] of this.chunks) chunk.detail(i - current, this.reduced);
   }
   note({ track, note, duration, at }) {
-    const role = track.role,
-      pitch = note.midi,
-      velocity = note.velocity ?? 0.8;
-    const low = role === 'bass' || (role === 'drums' && pitch === 36);
+    const v = track.visual || {};
+    const role = v.role || track.role || 'lead';
+    const rawShape = v.shape || 'auto';
+    if (rawShape === 'off') return;
+    const pitch = note.midi;
+    const velocity = note.velocity ?? 0.8;
+    const spread = v.spread ?? 1;
+    const sizeScale = v.size ?? 1;
+    const driftScale = v.drift ?? 1;
+    const shape =
+      rawShape !== 'auto'
+        ? rawShape
+        : role === 'bass' || (role === 'drums' && pitch <= 42)
+          ? 'ring'
+          : role === 'harmony'
+            ? 'pillar'
+            : role === 'arp'
+              ? 'spark'
+              : 'orb';
+    const low = shape === 'ring';
     const side = (this.serial++ % 2) * 2 - 1;
-    const s = this.distance + (low ? Math.max(76, this.p.height * 3.5) : 54) + (pitch % 7) * 2;
-    const dx =
-      role === 'drums' ? (low ? 0 : side * 12) : role === 'bass' ? side * 5 : ((pitch % 24) - 11.5) * 1.25;
+    const baseDist = v.distance ?? (low ? Math.max(76, this.p.height * 3.5) : 54);
+    const s = this.distance + baseDist + (pitch % 7) * 2;
+    const lane = v.lane || 'auto';
+    const pitchSpread = (pitch - 64) * 0.22 * spread;
+    let dx;
+    if (lane === 'left') dx = -11.5 + pitchSpread;
+    else if (lane === 'center') dx = pitchSpread * 0.9;
+    else if (lane === 'right') dx = 11.5 + pitchSpread;
+    else if (lane === 'wide') dx = side * (10 + (pitch % 5) * 1.4) * Math.max(0.35, spread);
+    else if (lane === 'custom') dx = (v.x ?? 0) + pitchSpread * 0.7;
+    else {
+      dx =
+        role === 'drums'
+          ? low
+            ? 0
+            : side * 12 * spread
+          : role === 'bass'
+            ? side * 5 * spread
+            : ((pitch % 24) - 11.5) * 1.25 * spread;
+    }
     const x = this.land.path(s) + dx;
-    const y = low
-      ? Math.max(0.6, this.land.ground(x, s) + 0.7)
-      : this.p.height + (role === 'drums' ? -4 : T.MathUtils.clamp((pitch - 65) * 0.48, -8, 10));
-    const color = hues[role] || hues.lead;
+    const heightMode = v.height || 'auto';
+    let y;
+    if (heightMode === 'ground') y = Math.max(0.6, this.land.ground(x, s) + 0.7);
+    else if (heightMode === 'low')
+      y = this.p.height - 4.5 + T.MathUtils.clamp((pitch - 60) * 0.18 * spread, -3, 4);
+    else if (heightMode === 'mid')
+      y = this.p.height + 0.5 + T.MathUtils.clamp((pitch - 64) * 0.28 * spread, -5, 6);
+    else if (heightMode === 'high')
+      y = this.p.height + 6.5 + T.MathUtils.clamp((pitch - 64) * 0.25 * spread, -4, 6);
+    else if (heightMode === 'custom')
+      y = this.p.height + (v.y ?? 0) + T.MathUtils.clamp((pitch - 64) * 0.15 * spread, -3, 3);
+    else {
+      y = low
+        ? Math.max(0.6, this.land.ground(x, s) + 0.7)
+        : this.p.height + (role === 'drums' ? -4 : T.MathUtils.clamp((pitch - 65) * 0.48 * spread, -8, 10));
+    }
+    const color = v.color || hues[role] || hues.lead;
     const material = new T.SpriteMaterial({
       map: this.map,
       color,
@@ -116,12 +187,16 @@ export class Flight {
       star,
       ring,
       role,
+      shape,
+      sizeScale,
+      driftScale,
       velocity,
       at,
       life: low ? 0.8 : Math.min(1.55, 0.46 + duration),
       side,
     });
     if (this.events.length > 100) this.releaseEvent(this.events.shift());
+    this.flyer?.pulse(velocity);
   }
   releaseEvent(e) {
     e.star.material.dispose();
@@ -140,14 +215,63 @@ export class Flight {
     this.elapsed += dt;
     this.distance += dt * 16 * this.p.speed * speed;
     this.loadSections();
+    this.flyer?.update({
+      dt,
+      elapsed: this.elapsed,
+      distance: this.distance,
+      land: this.land,
+      p: this.p,
+      metrics,
+      playing,
+    });
+    const k = 1 - Math.exp(-dt * 11);
+    this.cam.yaw += (this.cam.tYaw - this.cam.yaw) * k;
+    this.cam.pitch += (this.cam.tPitch - this.cam.pitch) * k;
+    this.cam.dist += (this.cam.tDist - this.cam.dist) * k;
     const d = this.distance,
       c = this.camera;
     const y = this.p.height + Math.sin(d * 0.025) * 1.65 + Math.sin(d * 0.009) * 1.4;
-    c.position.set(this.land.path(d), y, -d);
-    c.lookAt(this.land.path(d + 55), y - 9 - (this.p.height - 15) * 0.22, -d - 55);
-    c.rotateZ(0.028 * Math.sin(d * 0.023) * this.p.bend);
+    const drop = this.p.canyon ? 3 : 9;
+    const basePos = new T.Vector3(this.land.path(d), y, -d);
+    const baseLook = new T.Vector3(this.land.path(d + 55), y - drop - (this.p.height - 15) * 0.22, -d - 55);
+    const amount = Math.hypot(this.cam.yaw, this.cam.pitch, this.cam.dist - 1);
+    let targetFov = 62 + (zoom - 1) * 14;
+    if (amount > 0.0005 && this.flyer?.root) {
+      const blend = T.MathUtils.clamp(amount * 3.5, 0, 1);
+      const pivot = this.flyer.root.position;
+      const r = 16 * this.cam.dist;
+      const elev = T.MathUtils.clamp(0.14 + this.cam.pitch, -0.78, 1.25);
+      const az = this.cam.yaw;
+      const ox = pivot.x + Math.sin(az) * Math.cos(elev) * r;
+      const oz = pivot.z + Math.cos(az) * Math.cos(elev) * r;
+      const oy = Math.max(this.land.ground(ox, -oz) + 1.8, pivot.y + Math.sin(elev) * r);
+      const orbitPos = new T.Vector3(ox, oy, oz);
+      c.position.lerpVectors(basePos, orbitPos, blend);
+      const look = new T.Vector3().lerpVectors(baseLook, pivot, blend);
+      c.lookAt(look);
+      c.rotateZ(0.028 * Math.sin(d * 0.023) * this.p.bend * (1 - blend));
+    } else if (amount > 0.0005) {
+      c.position.copy(basePos);
+      const dir = baseLook.clone().sub(basePos).normalize();
+      const basePitch = Math.asin(T.MathUtils.clamp(dir.y, -0.95, 0.95));
+      const baseYaw = Math.atan2(dir.x, -dir.z);
+      const yaw = baseYaw - this.cam.yaw;
+      const pitch = T.MathUtils.clamp(basePitch - this.cam.pitch, -1.1, 1.15);
+      const look = new T.Vector3(
+        basePos.x + Math.sin(yaw) * Math.cos(pitch) * 55,
+        basePos.y + Math.sin(pitch) * 55,
+        basePos.z - Math.cos(yaw) * Math.cos(pitch) * 55,
+      );
+      c.lookAt(look);
+      targetFov = T.MathUtils.clamp(62 * this.cam.dist, 34, 92);
+    } else {
+      c.position.copy(basePos);
+      // Look nearly level in a canyon, so the walls fill the view.
+      c.lookAt(baseLook);
+      c.rotateZ(0.028 * Math.sin(d * 0.023) * this.p.bend);
+    }
     c.aspect = this.renderer.domElement.clientWidth / this.renderer.domElement.clientHeight;
-    c.fov += (62 + (zoom - 1) * 14 - c.fov) * Math.min(1, dt * 5);
+    c.fov += (targetFov - c.fov) * Math.min(1, dt * 5);
     c.updateProjectionMatrix();
     this.events = this.events.filter((e) => {
       const age = (clock - e.at) / e.life;
@@ -156,15 +280,19 @@ export class Flight {
         return false;
       }
       const strength = (1 - age) * e.velocity;
-      const size = (e.ring ? 18 : e.role === 'arp' ? 5.4 : 9) * (0.46 + strength) * (1 + metrics.rms * 0.45);
-      e.star.scale.set(size, e.ring ? size * 0.44 : e.role === 'harmony' ? size * 3 : size * 1.65, 1);
+      const base = e.ring ? 18 : e.shape === 'spark' ? 5.4 : 9;
+      const size = base * (e.sizeScale ?? 1) * (0.46 + strength) * (1 + metrics.rms * 0.45);
+      const sx = e.shape === 'pillar' ? size * 0.78 : size;
+      const sy = e.ring ? size * 0.44 : e.shape === 'pillar' ? size * 3.1 : size * 1.65;
+      e.star.scale.set(sx, sy, 1);
       e.star.material.opacity = Math.min(1, strength * 2.1);
       if (e.ring) {
-        e.ring.scale.setScalar(1 + age * (e.role === 'bass' ? 11 : 17));
+        e.ring.scale.setScalar((1 + age * (e.role === 'bass' ? 11 : 17)) * (e.sizeScale ?? 1));
         e.ring.material.opacity = strength;
       } else {
-        e.group.position.y += dt * (e.role === 'arp' ? 8 : 2.7);
-        e.group.position.x += dt * e.side * 2.2;
+        const drift = e.driftScale ?? 1;
+        e.group.position.y += dt * (e.shape === 'spark' ? 8 : 2.7) * drift;
+        e.group.position.x += dt * e.side * 2.2 * drift;
       }
       return true;
     });
@@ -172,6 +300,7 @@ export class Flight {
     this.renderer.render(this.scene, c);
   }
   dispose() {
+    this.flyer?.dispose();
     this.events.forEach((e) => this.releaseEvent(e));
     for (const group of this.chunks.values()) group.release();
     this.terrain.dispose();

@@ -15,7 +15,8 @@ export function piano({ section, track, selected, select, change, seek, center }
   const names = (m) => (kit ? drums[m] || 'Hat' : pitch(m));
   const notes = section.parts[track.id] || [],
     current = notes[selected];
-  const step = Math.max(12, (roll.clientWidth - keys) / beats / 4);
+  const split = document.body.classList.contains('split');
+  const step = Math.max(split ? 7 : 12, (roll.clientWidth - keys) / beats / 4);
   const width = step * 4 * beats;
   grid.style.width = keys + width + 'px';
   grid.style.setProperty('--beat', step * 4 + 'px');
@@ -103,8 +104,9 @@ export function piano({ section, track, selected, select, change, seek, center }
     rows.get(m).append(node);
   });
   if (center) {
-    const mid = notes.length ? Math.round(notes.reduce((a, n) => a + n.midi, 0) / notes.length) : 60;
-    roll.scrollTop = kit ? 0 : 23 + (127 - mid) * rowHeight - roll.clientHeight / 2;
+    const mid =
+      current?.midi ?? (notes.length ? Math.round(notes.reduce((a, n) => a + n.midi, 0) / notes.length) : 60);
+    roll.scrollTop = kit ? 0 : (127.5 - mid) * rowHeight - (roll.clientHeight - 23) / 2;
     roll.scrollLeft = 0;
   }
   $('pitch').replaceChildren(...pitches.map((m) => new Option(names(m), m)));
@@ -125,8 +127,12 @@ export function piano({ section, track, selected, select, change, seek, center }
       notes.splice(selected, 1);
       select(-1);
     });
-  return (local) => {
+  return (local, follow) => {
     cursor.hidden = local < 0 || local >= beats;
-    cursor.style.left = keys + local * step * 4 + 'px';
+    if (cursor.hidden) return;
+    const x = local * step * 4;
+    cursor.style.left = keys + x + 'px';
+    if (follow && (x < roll.scrollLeft || x + keys - roll.scrollLeft > roll.clientWidth - 14))
+      roll.scrollLeft = Math.max(0, x - 48);
   };
 }

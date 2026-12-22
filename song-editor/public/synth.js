@@ -56,6 +56,69 @@ export function createWorkerTicker(intervalMs, onTick) {
   };
 }
 
+function masterProcessors(ctx) {
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.value = -14;
+  compressor.knee.value = 18;
+  compressor.ratio.value = 4.5;
+  compressor.attack.value = 0.006;
+  compressor.release.value = 0.14;
+
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -1.5;
+  limiter.knee.value = 2;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.001;
+  limiter.release.value = 0.06;
+
+  compressor.connect(limiter);
+  return { compressor, limiter };
+}
+
+// Isolate processor latency from clip silence, fades, sample conversion and patch attack.
+// Reject an ambiguous response rather than guessing a browser-specific shift.
+export async function measureMasterFrames(rate) {
+  const gap = Math.ceil(rate * 0.12);
+  const ctx = new OfflineAudioContext(2, 2 * gap, rate);
+  const { compressor, limiter } = masterProcessors(ctx);
+  const pulse = ctx.createBufferSource();
+  const input = ctx.createBuffer(2, 2 * gap, rate);
+  for (let c = 0; c < 2; c++) {
+    const data = input.getChannelData(c);
+    data[0] = 0.125;
+    data[gap] = -0.0625;
+  }
+  pulse.buffer = input;
+  pulse.connect(compressor);
+  limiter.connect(ctx.destination);
+  pulse.start();
+  const buffer = await ctx.startRendering();
+  let lag;
+  for (let c = 0; c < 2; c++) {
+    const data = buffer.getChannelData(c);
+    // Firefox produces small decaying samples after each impulse.
+    // Require an unambiguous, dominant peak at the same offset in both windows.
+    for (const start of [0, gap]) {
+      const block = data.subarray(start, start + gap);
+      let peak = 0;
+      for (let i = 0; i < gap; i++) {
+        if (!Number.isFinite(block[i])) throw Error('Invalid master calibration.');
+        if (Math.abs(block[i]) > Math.abs(block[peak])) peak = i;
+      }
+      const amplitude = Math.abs(block[peak]);
+      if (
+        amplitude < 1e-5 ||
+        (start ? block[peak] >= 0 : block[peak] <= 0) ||
+        block.some((v, i) => i !== peak && Math.abs(v) > amplitude * 0.01) ||
+        (lag !== undefined && lag !== peak)
+      )
+        throw Error('Unstable master delay. Select Leave unchanged to export without compensation.');
+      lag = peak;
+    }
+  }
+  return lag;
+}
+
 export class Synth {
   constructor(ctx, bpm, tracks) {
     this.ctx = ctx;
@@ -72,20 +135,7 @@ export class Synth {
   }
   _setupMasterGraph(ctx) {
     // Master glue compressor -> soft ceiling limiter -> masterGain -> analyser -> destination
-    this.compressor = ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -14;
-    this.compressor.knee.value = 18;
-    this.compressor.ratio.value = 4.5;
-    this.compressor.attack.value = 0.006;
-    this.compressor.release.value = 0.14;
-
-    this.limiter = ctx.createDynamicsCompressor();
-    this.limiter.threshold.value = -1.5;
-    this.limiter.knee.value = 2;
-    this.limiter.ratio.value = 20;
-    this.limiter.attack.value = 0.001;
-    this.limiter.release.value = 0.06;
-
+    ({ compressor: this.compressor, limiter: this.limiter } = masterProcessors(ctx));
     this.masterGain = ctx.createGain();
     this.masterGain.gain.value = 0.84;
     this.ducking = false;
@@ -96,7 +146,6 @@ export class Synth {
     this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
     this.timeData = new Uint8Array(this.analyser.frequencyBinCount);
 
-    this.compressor.connect(this.limiter);
     this.limiter.connect(this.masterGain);
     this.transportGain = ctx.createGain();
     this.transportGain.gain.value = this.state?.playing === false && !ctx.startRendering ? 0 : 1;

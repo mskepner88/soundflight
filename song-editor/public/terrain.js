@@ -52,8 +52,69 @@ function conifer(layers = 5, sides = 10) {
   return g;
 }
 
+// Rock layers are drawn per pixel by height. Vertex colors would smear down a cliff,
+// where neighboring vertices are many meters apart.
+function cliffMaterial(p) {
+  const mat = new T.MeshLambertMaterial({ vertexColors: true });
+  const bands = (
+    p.desert
+      ? [0x96432d, 0xc26a40, 0xdb9c66, 0xa9512f, 0xe3b583]
+      : [0x5d626e, 0x7d8087, 0x969289, 0x6a6d74, 0xa7a49c]
+  ).map((c) => new T.Color(c));
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.bands = { value: bands };
+    shader.vertexShader =
+      'varying vec3 rockPos;\nvarying vec3 rockNormal;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nrockPos = position;\nrockNormal = normal;',
+      );
+    shader.fragmentShader =
+      `
+varying vec3 rockPos;
+varying vec3 rockNormal;
+uniform vec3 bands[5];
+float rockHash(vec2 p){
+  p=fract(mod(p,vec2(1024.))*vec2(.1031,.1030));
+  p+=dot(p,p.yx+33.33);
+  return fract((p.x+p.y)*p.x);
+}
+float rockNoise(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(rockHash(i),rockHash(i+vec2(1.,0.)),f.x),mix(rockHash(i+vec2(0.,1.)),rockHash(i+vec2(1.,1.)),f.x),f.y);
+}
+vec3 band(float i){return bands[int(rockHash(vec2(i,7.))*4.99)];}
+` +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  float along=rockPos.z+rockPos.x*.4;
+  float level=rockPos.y+4.*rockNoise(vec2(along*.03,2.))+rockNoise(vec2(along*.23,rockPos.y*.2));
+  // Uneven layer thickness and grainy edges, closer to weathered rock than stripes.
+  level+=1.6*rockNoise(vec2(rockPos.y*.11,5.))+.5*rockNoise(vec2(along*.9,rockPos.y*1.3));
+  float layer=level/2.7;
+  vec3 stone=mix(band(floor(layer)),band(floor(layer)+1.),smoothstep(.72,1.,fract(layer)));
+  stone=mix(stone,(bands[0]+bands[1]+bands[2]+bands[3]+bands[4])*.2,.42);
+  // Fade thin lines before they are too fine for the screen, which would shimmer.
+  float thin=level*1.35;
+  float seam=smoothstep(.16,.0,abs(fract(thin)-.5))*(1.-smoothstep(.25,.7,fwidth(thin)));
+  stone*=1.-.3*seam*rockNoise(vec2(along*.15,floor(thin)));
+  float crack=rockNoise(vec2(along*.85,rockPos.y*.07))*.6+rockNoise(vec2(along*2.6,rockPos.y*.3))*.4;
+  stone*=.62+.62*crack;
+  float steep=smoothstep(.86,.6,normalize(rockNormal).y);
+  diffuseColor.rgb=mix(diffuseColor.rgb,stone,steep);
+  // Less open sky reaches the bottom of a deep canyon.
+  diffuseColor.rgb*=mix(.56,1.08,smoothstep(0.,70.,rockPos.y));
+}`,
+      );
+  };
+  return mat;
+}
+
 export function terrain(p, land) {
-  const { ground, noise, width, path } = land;
+  const { ground, noise, width, path, foot, column } = land;
   const cube = new T.BoxGeometry(),
     pine = conifer(),
     farPine = conifer(2, 4);
@@ -70,6 +131,8 @@ export function terrain(p, land) {
     emissiveIntensity: p.time === 'night' ? 0.82 : 0.38,
   });
   const stone = new T.IcosahedronGeometry(1, 0);
+  const boulder = p.canyon ? new T.IcosahedronGeometry(1, 1) : null,
+    cliff = p.canyon ? cliffMaterial(p) : null;
   const soil = new T.Color(p.winter ? 0xe5ecfa : p.desert ? 0xc48751 : p.autumn ? 0xb99349 : 0x6a803e);
   const rock = new T.Color(p.desert ? 0xad5b3f : 0x666779),
     ice = new T.Color(0xf4f5ff);
@@ -77,7 +140,8 @@ export function terrain(p, land) {
   const color = new T.Color(),
     dummy = new T.Object3D();
   const offsets = [0];
-  for (let x = 2; x < 580; x += x < 62 ? 2 : x < 160 ? 3.5 : x < 320 ? 6 : 13) offsets.push(x);
+  if (p.canyon) for (let x = 2; x < 420; x += x < 20 ? 2 : x < 50 ? 1 : x < 100 ? 5 : 20) offsets.push(x);
+  else for (let x = 2; x < 580; x += x < 62 ? 2 : x < 160 ? 3.5 : x < 320 ? 6 : 13) offsets.push(x);
   offsets.unshift(
     ...offsets
       .slice(1)
@@ -90,10 +154,13 @@ export function terrain(p, land) {
       colors = [],
       faces = [],
       cols = offsets.length;
-    for (let row = 0; row <= 40; row++) {
-      const s = (index + row / 40) * span;
+    // One extra row at each end gives steep walls matching normals across segments.
+    const rows = p.canyon ? 56 : 40,
+      extra = p.canyon ? 1 : 0;
+    for (let row = -extra; row <= rows + extra; row++) {
+      const s = (index + row / rows) * span;
       for (let c = 0; c < cols; c++) {
-        const dx = offsets[c],
+        const dx = p.canyon ? column(offsets[c], s) : offsets[c],
           x = path(s) + dx,
           y = ground(x, s);
         vertices.push(x, y, -s);
@@ -108,13 +175,13 @@ export function terrain(p, land) {
           if (Math.floor(edge / 2) % 2) color.multiplyScalar(0.67);
         }
         if (p.city && edge < 133) color.set(0x444951);
-        if (y > 13) color.lerp(rock, Math.min(1, (y - 13) / 19));
+        if (y > 13 && !p.canyon) color.lerp(rock, Math.min(1, (y - 13) / 19));
         if (p.snow) color.lerp(ice, T.MathUtils.clamp((y + detail * 14 - 54) / 11, 0, 1));
         if (!p.river && edge <= (p.city ? 6 : p.farm ? 2.5 : 1.9)) color.set(p.city ? 0x262b38 : 0xa77e53);
         color.multiplyScalar(0.61 + detail * 0.35 + noise(x * 0.07, s * 0.07) * 0.31);
         colors.push(...color.toArray());
         const i = vertices.length / 3 - 1;
-        if (row && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
+        if (row > -extra && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
       }
     }
     const geo = new T.BufferGeometry();
@@ -122,7 +189,11 @@ export function terrain(p, land) {
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     geo.setIndex(faces);
     geo.computeVertexNormals();
-    return new T.Mesh(geo, terrainMat);
+    if (extra) {
+      const strip = (cols - 1) * 6;
+      geo.setIndex(faces.slice(strip, -strip));
+    }
+    return new T.Mesh(geo, cliff || terrainMat);
   }
 
   function build(index) {
@@ -158,6 +229,16 @@ export function terrain(p, land) {
         );
       }
     }
+    if (p.canyon)
+      for (let i = 0; i < 34; i++) {
+        // Fallen rock along the foot of both walls, clear of the flight path.
+        const s = start + span * rand(),
+          side = rand() < 0.5 ? -1 : 1;
+        const r = 0.5 + 2.3 * rand() ** 3,
+          x = path(s) + side * (foot(s, side) - rand() * 3.5);
+        const tint = p.desert ? (rand() < 0.5 ? 0x8c4a33 : 0xa9683f) : rand() < 0.5 ? 0x5c5f66 : 0x75757a;
+        put(boulder, solid, x, ground(x, s) + r * 0.2, s, r * 1.3, r * 0.85, r, tint, rand() * 6, rand());
+      }
     for (let i = 0; i < Math.round(850 * p.trees); i++) {
       const s = start + span * rand(),
         side = rand() < 0.5 ? -1 : 1;
@@ -166,7 +247,9 @@ export function terrain(p, land) {
       if (p.city && edge < 132 && edge > 6) continue;
       const x = path(s) + side * (edge + width(s)),
         y = ground(x, s);
-      if (y > 42 || y < 0.45 || (!p.river && Math.abs(x - path(s)) < 9) || noise(x * 0.055, s * 0.055) < 0.26)
+      // Trees keep to the canyon floor, ledges and rim.
+      if (p.canyon && Math.abs(ground(x + 1, s) - ground(x - 1, s)) > 3) continue;
+      if ((y > 42 && !p.canyon) || y < 0.45 || (!p.river && Math.abs(x - path(s)) < 9) || noise(x * 0.055, s * 0.055) < 0.26)
         continue;
       const h = (2.8 + rand() * 8) * (y > 26 ? 0.62 : 1);
       const tint = p.winter
@@ -276,7 +359,7 @@ export function terrain(p, land) {
   return {
     build,
     dispose() {
-      for (const obj of [cube, pine, farPine, stone, cylinder, crown, terrainMat, solid, glow, tower, facade])
+      for (const obj of [cube, pine, farPine, stone, boulder, cliff, cylinder, crown, terrainMat, solid, glow, tower, facade])
         obj?.dispose();
     },
   };

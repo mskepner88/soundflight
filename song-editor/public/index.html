@@ -1,5 +1,4 @@
 <!doctype html>
-<!-- Modified for Soundflight local review. See NOTICES.md at the project root. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -7,22 +6,46 @@
     <title>Soundflight · Song Editor</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/editor.css" />
+    <link rel="stylesheet" href="/layout.css" />
   </head>
   <body>
     <header>
-      <div class="brand">
-        <svg viewBox="0 0 38 32"><path d="M2 15v4m6-10v14m6-20v26M20 7v18m6-13v8m6-11v7m5-9v4" /></svg
-        >Soundflight
+      <div class="project">
+        <div class="brand">
+          <svg viewBox="0 0 38 32"><path d="M2 15v4m6-10v14m6-20v26M20 7v18m6-13v8m6-11v7m5-9v4" /></svg
+          >Soundflight
+        </div>
+        <input id="title" aria-label="Song title" maxlength="80" /><span id="saved" role="status"
+          >Opening…</span
+        >
       </div>
-      <input id="title" aria-label="Song title" maxlength="80" /><span id="saved" role="status"
-        >Opening…</span
-      >
-      <div class="grow"></div>
-      <button id="new">New</button><button id="open">Open</button
-      ><input id="project-file" type="file" accept=".flight" hidden />
-      <button id="save" title="Includes original filenames and complete audio, even muted or trimmed-out parts">Save copy</button>
-      <button id="export" class="gold">Export</button>
-      <button id="help" aria-label="Editor help">?</button>
+      <div id="layouts" role="group" aria-label="Workspace layout">
+        <button id="split" aria-pressed="false" title="Place flight beside the editor">
+          <svg viewBox="0 0 20 18" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="17" height="15" rx="2" />
+            <path d="M10 2v14" />
+          </svg>
+          Split
+        </button>
+        <button id="stacked" aria-pressed="true" title="Place flight above the editor">
+          <svg viewBox="0 0 20 18" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="17" height="15" rx="2" />
+            <path d="M2 9h16" />
+          </svg>
+          Stacked
+        </button>
+        <button id="flight" aria-label="Expanded flight" title="Expand flight (F)">
+          <svg viewBox="0 0 20 18" aria-hidden="true"><path d="M2 7V2h5m6 0h5v5m0 4v5h-5m-6 0H2v-5" /></svg>
+          Flight
+        </button>
+      </div>
+      <div class="files">
+        <button id="new">New</button><button id="open">Open</button
+        ><input id="project-file" type="file" accept=".flight" hidden />
+        <button id="save">Save copy</button>
+        <button id="export" class="gold">Export</button>
+        <button id="help" aria-label="Editor help">?</button>
+      </div>
     </header>
     <section id="sky" aria-label="Soundflight world">
       <canvas id="scene"></canvas>
@@ -34,30 +57,37 @@
         </form>
         <div class="glass">
           <label for="speed">Speed</label><input id="speed" type="range" min="0" max="3" step=".1" /><button
-            id="expand"
+            id="reset-view"
+            title="Reset camera angle (R or double-click sky)"
+            hidden
           >
-            Expand flight
-          </button>
+            Reset view</button
+          ><button id="flyer-btn" title="Add or customize a flying character">Flyer</button
+          ><button id="expand">Expand flight</button>
         </div>
       </div>
       <span id="land"></span>
+      <div id="worlds" role="group" aria-label="Quick worlds"></div>
     </section>
     <nav aria-label="Song transport">
-      <button id="play" class="gold" aria-label="Play" title="Play / pause (Space)">
-        <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8Z" /></svg>
-      </button>
-      <button id="stop" title="Stop and rewind" aria-label="Stop and rewind">
-        <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" /></svg>
-      </button>
-      <div class="counter"><output id="clock">0:00.0</output> / <span id="duration"></span></div>
-      <div class="position" id="now"></div>
-      <div class="meter"><i id="level"></i></div>
-      <label class="tempo"><input id="bpm" type="number" min="40" max="220" step="1" /> BPM</label>
-      <span class="dim">4/4</span>
-      <div class="grow"></div>
-      <button id="undo" title="Undo (Cmd/Ctrl Z)">Undo</button><button id="redo">Redo</button>
-      <button id="add-instrument">+ Instrument</button><button id="import">+ Audio / vocal</button>
-      <input id="audio-files" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" multiple hidden />
+      <div class="transport">
+        <button id="play" class="gold" aria-label="Play" title="Play / pause (Space)">
+          <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8Z" /></svg>
+        </button>
+        <button id="stop" title="Stop and rewind" aria-label="Stop and rewind">
+          <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" /></svg>
+        </button>
+        <div class="counter"><output id="clock">0:00.0</output> / <span id="duration"></span></div>
+        <div class="position" id="now"></div>
+        <div class="meter"><i id="level"></i></div>
+        <label class="tempo"><input id="bpm" type="number" min="40" max="220" step="1" /> BPM</label>
+        <span class="dim">4/4</span>
+      </div>
+      <div class="actions">
+        <button id="undo" title="Undo (Cmd/Ctrl Z)">Undo</button><button id="redo">Redo</button>
+        <button id="add-instrument">+ Instrument</button><button id="import">+ Audio / vocal</button>
+        <input id="audio-files" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" multiple hidden />
+      </div>
     </nav>
     <main>
       <section id="arrange">
@@ -91,9 +121,73 @@
           <h2 id="edit-heading">Piano roll</h2>
           <input id="track-name" maxlength="64" aria-label="Track name" />
           <select id="patch" aria-label="Instrument"></select>
+          <select id="vis-role" aria-label="Stem visual role" hidden></select>
+          <button id="vis-toggle" aria-expanded="false" title="Flight visuals" aria-label="Flight visuals"><i class="vis-dot"></i><span>Visuals</span></button>
           <span class="dim" id="part-info"></span>
           <div class="grow"></div>
           <button id="clear">Clear part</button><button class="danger" id="delete-track">Remove track</button>
+        </div>
+        <div id="visuals" class="visuals-panel" hidden>
+          <div class="row visual-easy">
+            <span class="visual-label">Flight visuals</span>
+            <label class="color-label"
+              >Color
+              <input id="vis-color" type="color" aria-label="Track flight color" />
+            </label>
+            <label
+              >Shape
+              <select id="vis-shape" aria-label="Flight visual shape"></select>
+            </label>
+            <label
+              >Position
+              <select id="vis-lane" aria-label="Flight horizontal position"></select>
+            </label>
+            <label
+              >Height
+              <select id="vis-height" aria-label="Flight vertical height"></select>
+            </label>
+            <label id="vis-react-wrap"
+              >Motion
+              <select id="vis-react" aria-label="Audio reactivity mode"></select>
+            </label>
+            <div class="grow"></div>
+            <button id="vis-deep-toggle" aria-expanded="false">Deep tuning</button>
+            <button id="vis-reset">Reset</button>
+          </div>
+          <div id="visual-deep" class="visual-deep" hidden>
+            <label class="slider-field">
+              <span>Horizontal (X) <strong id="vis-x-val">0</strong></span>
+              <input id="vis-x" type="range" min="-24" max="24" step="0.5" />
+            </label>
+            <label class="slider-field">
+              <span>Altitude (Y) <strong id="vis-y-val">0</strong></span>
+              <input id="vis-y" type="range" min="-10" max="14" step="0.5" />
+            </label>
+            <label class="slider-field">
+              <span>Depth ahead (Z) <strong id="vis-dist-val">56</strong></span>
+              <input id="vis-dist" type="range" min="28" max="120" step="2" />
+            </label>
+            <label class="slider-field">
+              <span>Spread <strong id="vis-spread-val">1.00</strong></span>
+              <input id="vis-spread" type="range" min="0" max="2.5" step="0.05" />
+            </label>
+            <label class="slider-field">
+              <span>Size <strong id="vis-size-val">1.00</strong></span>
+              <input id="vis-size" type="range" min="0.3" max="2.5" step="0.05" />
+            </label>
+            <label class="slider-field">
+              <span>Drift <strong id="vis-drift-val">1.00</strong></span>
+              <input id="vis-drift" type="range" min="0" max="2.5" step="0.05" />
+            </label>
+            <label class="slider-field" id="vis-rate-wrap">
+              <span>Pulse rate <strong id="vis-rate-val">0.12s</strong></span>
+              <input id="vis-rate" type="range" min="0.06" max="0.5" step="0.01" />
+            </label>
+            <label class="slider-field" id="vis-sens-wrap">
+              <span>Sensitivity <strong id="vis-sens-val">1.15x</strong></span>
+              <input id="vis-sens" type="range" min="0.2" max="3" step="0.05" />
+            </label>
+          </div>
         </div>
         <div id="instrument">
           <div id="roll"><div id="grid"></div></div>
@@ -121,21 +215,78 @@
         </div>
       </section>
     </main>
+    <dialog id="flyer-dialog">
+      <form method="dialog"><button>Close</button></form>
+      <h2>Flying character</h2>
+      <p class="dim">Pick a preset or describe anything you want flying ahead of you in the sky.</p>
+      <div id="flyer-presets" class="flyer-chips"></div>
+      <form id="flyer-form" class="flyer-form">
+        <input
+          id="flyer-prompt"
+          maxlength="300"
+          placeholder="e.g. neon pink unicorn, Batman, golden phoenix, sky whale, flying red car…"
+          aria-label="Describe flying character"
+        />
+        <button class="gold" type="submit">Fly</button>
+      </form>
+      <div class="render-options flyer-options">
+        <label
+          >Formation
+          <select id="flyer-formation" aria-label="Flyer formation"></select>
+        </label>
+        <label
+          >Trail
+          <select id="flyer-trail" aria-label="Flyer trail"></select>
+        </label>
+        <label
+          >Scale <strong id="flyer-scale-val">1.0x</strong>
+          <input id="flyer-scale" type="range" min="0.4" max="2.2" step="0.05" />
+        </label>
+      </div>
+    </dialog>
     <dialog id="exports">
       <form method="dialog"><button>Close</button></form>
       <h2>Export song</h2>
       <p id="export-details"></p>
-      <button data-export="wav">Stereo WAV <small>Full mix · 44.1 kHz / 16-bit</small></button>
+      <div class="render-options">
+        <label
+          >WAV sample rate
+          <select id="wav-rate">
+            <option value="44100">44.1 kHz</option>
+            <option value="48000">48 kHz</option>
+          </select>
+        </label>
+        <label
+          >Effects tail
+          <select id="wav-tail">
+            <option value="2">2 seconds</option>
+            <option value="16">16 seconds</option>
+          </select>
+        </label>
+        <label
+          >Master delay
+          <select id="wav-mode">
+            <option value="align">Measure and compensate</option>
+            <option value="raw">Leave unchanged</option>
+          </select>
+        </label>
+      </div>
+      <button data-export="wav">Stereo WAV <small>Full mix · 16-bit</small></button>
       <button data-export="zip">WAV stems <small>One aligned WAV per audible track in a ZIP</small></button>
       <button data-export="mid">MIDI <small>Instrument notes and section markers only</small></button>
       <p>
-        Mute, solo and gain apply. WAVs include a two-second effects tail. Stems are rendered individually
-        through the mix bus.
+        Mute, solo and gain apply. Compensation shifts every track equally. Instrument effects can add delay.
+        Each stem runs through its own mix bus. MIDI ignores WAV settings.
       </p>
     </dialog>
     <dialog id="guide">
       <form method="dialog"><button>Close</button></form>
       <h2>Song editor</h2>
+      <p>
+        Split puts flight beside the arrangement on screens at least 1,040 pixels wide. Stacked places flight
+        above the score. Press F for the expanded view and Escape to return. Switching views keeps your place.
+        The piano roll follows the playing section.
+      </p>
       <p>
         The starter is an original demo. New starts an empty arrangement. Local autosave keeps one project in
         this browser. Both autosave and .flight copies retain original filenames and complete audio files, including muted tracks and trimmed-out material. Trimming changes playback only.
@@ -153,12 +304,16 @@
       </p>
       <p>
         Space plays or pauses. Stop rewinds. Edits and seeking pause the transport. Mixer changes work during
-        playback. M and S mean mute and solo. F expands the procedural flight. Try city at night, farm at
-        sunrise, or mountains with a river.
+        playback. M and S mean mute and solo. F expands the procedural flight.
+      </p>
+      <p>
+        Pick a quick world above the scene, or describe your own and press Fly here. Try city at night, snowy
+        canyon with pines, farm at sunrise, or mountains with a river. Changing the world leaves the music
+        alone, and Undo brings the last one back.
       </p>
       <p>
         One tempo, 4/4. No vocal synthesis, transcription, time stretching or online model. Audio pulses
-        follow measured levels, not detected syllables.
+        follow measured levels.
       </p>
     </dialog>
     <dialog id="busy"><h2 id="work">Working…</h2></dialog>

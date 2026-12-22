@@ -13,10 +13,22 @@ import {
   uid,
   time,
   audible,
+  visualRoles,
+  visualShapes,
+  visualLanes,
+  visualHeights,
+  visualReacts,
+  guessRole,
+  visualPreset,
+  resolveVisual,
+  resolveFlyer,
 } from './song.js';
 import { database, pack, openSong, decode } from './storage.js';
 import { Transport, output, safeName } from './engine.js';
-import { view, $, tone, waveform } from './view.js';
+import { view, $, btn, tone, waveform } from './view.js';
+import { hues } from './flight.js';
+import { presets } from './landscape.js';
+import { flyerPresets, flyerFormations, flyerTrails } from './flyer-spec.js';
 import { timeline } from './timeline.js';
 import { piano } from './roll.js';
 
@@ -33,9 +45,48 @@ let revision = 0,
   pending = false,
   timer,
   busy = false,
-  hasBackup = true;
+  hasBackup = true,
+  synthVisualsOpen = false,
+  deepVisualsOpen = false;
 const undo = [],
   redo = [];
+const wide = matchMedia('(min-width: 1040px)');
+const layoutKey = 'soundflight-split-layout-v1';
+let preference = 'split';
+try {
+  if (localStorage.getItem(layoutKey) === 'stacked') preference = 'stacked';
+} catch {
+  /* The workspace still works without persisted preferences. */
+}
+
+function reflow() {
+  if (!map || document.body.classList.contains('expanded')) return;
+  arrangement();
+  editor(true);
+  lanes.position(player.current, true);
+  rollHead?.((player.current - map.sections[si].sec) / map.spb, true);
+}
+function layoutView() {
+  const split = wide.matches && preference === 'split';
+  document.body.classList.toggle('split', split && !document.body.classList.contains('expanded'));
+  $('split').setAttribute('aria-pressed', split);
+  $('stacked').setAttribute('aria-pressed', !split);
+  reflow();
+}
+for (const id of ['split', 'stacked']) {
+  $(id).onclick = () => {
+    preference = id;
+    try {
+      localStorage.setItem(layoutKey, id);
+    } catch {
+      /* Session only. */
+    }
+    layoutView();
+    window.scrollTo(0, 0);
+  };
+}
+wide.addEventListener('change', layoutView);
+layoutView();
 const sky = view();
 const selected = () => song.sections[si],
   track = () => song.tracks[ti];
@@ -156,7 +207,9 @@ function pause() {
 function seek(pos) {
   player.seek(clamp(pos, 0, map.duration));
   transport();
+  followSection(player.current);
   lanes?.position(player.current, true);
+  rollHead?.((player.current - map.sections[si].sec) / map.spb, true);
 }
 async function toggle() {
   if (busy || $('play').disabled) return;
@@ -173,7 +226,7 @@ async function toggle() {
 }
 function choose(s, t, sec) {
   if (sec !== undefined) seek(sec);
-  si = song.sections.indexOf(s);
+  if (!t?.audio || sec === undefined) si = song.sections.indexOf(s);
   ti = song.tracks.indexOf(t);
   ni = -1;
   render(true);
@@ -182,12 +235,49 @@ function arrangement() {
   lanes = timeline({
     song,
     assets,
-    section: selected(),
+    section: selected,
     track: track(),
     choose,
     seek,
     mix: (fn) => change(fn, { mix: true }),
   });
+}
+function syncVisualControls(t) {
+  const v = resolveVisual(t);
+  const color = v.color || hues[v.role] || hues.lead;
+  const showPanel = !!t.audio || synthVisualsOpen;
+  $('vis-role').hidden = !t.audio;
+  $('vis-toggle').hidden = !!t.audio;
+  $('vis-toggle').setAttribute('aria-expanded', synthVisualsOpen);
+  $('visuals').hidden = !showPanel;
+  $('vis-role').value = v.role;
+  $('vis-color').value = color;
+  $('vis-shape').value = v.shape;
+  $('vis-lane').value = v.lane;
+  $('vis-height').value = v.height;
+  $('vis-react').value = v.react;
+  $('vis-react-wrap').hidden = !t.audio;
+  $('vis-rate-wrap').hidden = !t.audio;
+  $('vis-sens-wrap').hidden = !t.audio;
+  $('visual-deep').hidden = !deepVisualsOpen;
+  $('vis-deep-toggle').setAttribute('aria-expanded', deepVisualsOpen);
+  $('vis-deep-toggle').textContent = deepVisualsOpen ? 'Fewer controls' : 'Deep tuning';
+  $('vis-x').value = v.x;
+  $('vis-x-val').textContent = (v.x > 0 ? '+' : '') + Number(v.x).toFixed(1);
+  $('vis-y').value = v.y;
+  $('vis-y-val').textContent = (v.y > 0 ? '+' : '') + Number(v.y).toFixed(1);
+  $('vis-dist').value = v.distance;
+  $('vis-dist-val').textContent = Math.round(v.distance);
+  $('vis-spread').value = v.spread;
+  $('vis-spread-val').textContent = Number(v.spread).toFixed(2);
+  $('vis-size').value = v.size;
+  $('vis-size-val').textContent = Number(v.size).toFixed(2);
+  $('vis-drift').value = v.drift;
+  $('vis-drift-val').textContent = Number(v.drift).toFixed(2);
+  $('vis-rate').value = v.rate;
+  $('vis-rate-val').textContent = Number(v.rate).toFixed(2) + 's';
+  $('vis-sens').value = v.sensitivity;
+  $('vis-sens-val').textContent = Number(v.sensitivity).toFixed(2) + 'x';
 }
 function editor(center) {
   const s = selected(),
@@ -200,12 +290,13 @@ function editor(center) {
   $('edit-heading').textContent = t.audio ? 'Audio clip' : 'Piano roll';
   $('instrument').hidden = $('patch').hidden = $('clear').hidden = !!t.audio;
   $('audio').hidden = !t.audio;
+  syncVisualControls(t);
   if (t.audio) {
     $('part-info').textContent = t.file + ' · ' + time(t.duration);
     const c = $('preview');
     c.width = Math.min(5000, c.clientWidth * 2);
     c.height = 180;
-    waveform(c, assets.get(t.id).buffer, 0, t.duration, t);
+    waveform(c, assets.get(t.id).buffer, 0, t.duration, t, tone(t));
     $('start').value = +t.start.toFixed(3);
     $('offset').value = +t.offset.toFixed(3);
     $('clip-length').value = +t.length.toFixed(3);
@@ -240,31 +331,51 @@ function render(center = false) {
   $('bpm').value = song.bpm;
   $('world').value = song.world;
   $('speed').value = song.speed;
+  for (const b of $('worlds').children) b.setAttribute('aria-pressed', b.title === song.world);
   $('duration').textContent = time(map.duration);
   $('extend').hidden = !extraBars(song);
   $('summary').textContent = map.beats / 4 + ' bars · ' + song.sections.length + ' sections';
   $('undo').disabled = !undo.length;
   $('redo').disabled = !redo.length;
+  sectionControls();
+  sky.change(song.world);
+  syncFlyer();
+  arrangement();
+  editor(center);
+  if (center) rollHead?.((player.current - map.sections[si].sec) / map.spb, true);
+}
+function sectionControls() {
   $('bars').value = selected().bars;
   $('section-name').value = selected().name;
   $('previous').disabled = si === 0;
   $('next').disabled = si === song.sections.length - 1;
   $('delete-section').disabled = song.sections.length === 1;
   $('section-range').textContent = time(map.sections[si].sec) + ' – ' + time(map.sections[si].end);
-  sky.change(song.world);
-  arrangement();
-  editor(center);
+}
+// Keep the score and flight on the same transport. Updating the active section
+// must not seek, replace the ruler during a drag, or rebuild the audio graph.
+function followSection(now) {
+  const index = map.sections.findIndex((item) => now >= item.sec && now < item.end);
+  if (index === -1 || index === si) return;
+  si = index;
+  ni = -1;
+  sectionControls();
+  lanes?.highlight();
+  if (!track()?.audio && !document.body.classList.contains('expanded')) editor(true);
 }
 function frame() {
   const now = player.current,
     clock = player.clock;
+  if (player.playing) followSection(now);
   const active = map.sections.find((item) => now >= item.sec && now < item.end);
   $('clock').textContent = time(now);
   const bar = 1 + Math.floor(now / map.spb / 4);
   $('now').textContent =
     now >= map.duration ? 'End' : active ? active.s.name + ' · Bar ' + bar : 'Audio tail';
-  lanes.position(now, player.playing);
-  rollHead?.((now - map.sections[si].sec) / map.spb);
+  if (!document.body.classList.contains('expanded')) {
+    lanes.position(now, player.playing);
+    rollHead?.((now - map.sections[si].sec) / map.spb, player.playing);
+  }
   const metrics = player.sample();
   $('level').style.width = Math.min(100, metrics.rms * 240) + '%';
   sky.draw(clock, player.playing, metrics, song.speed);
@@ -323,6 +434,7 @@ $('audio-files').onchange = (e) => {
     for (const file of files) {
       const asset = await decode(file);
       const duration = asset.buffer.duration;
+      const role = guessRole(file.name);
       const t = {
         id: uid(),
         audio: true,
@@ -335,6 +447,7 @@ $('audio-files').onchange = (e) => {
         offset: 0,
         length: duration,
         duration,
+        visual: visualPreset(role),
       };
       ready.push({ asset, t });
     }
@@ -358,7 +471,12 @@ for (const b of document.querySelectorAll('[data-export]'))
     $('exports').close();
     const kind = b.dataset.export;
     task('Rendering entire song…', async () => {
-      const blob = await output(song, assets, kind, (label) => ($('work').textContent = label));
+      const options = {
+        rate: Number($('wav-rate').value),
+        tailSeconds: Number($('wav-tail').value),
+        compensate: $('wav-mode').value === 'align',
+      };
+      const blob = await output(song, assets, kind, (label) => ($('work').textContent = label), options);
       download(blob, safeName(song.title) + '.' + kind);
     });
   };
@@ -366,16 +484,71 @@ $('help').onclick = () => $('guide').showModal();
 $('title').onchange = (e) => change(() => (song.title = e.target.value.trim() || song.title));
 $('bpm').onchange = (e) => change(() => (song.bpm = clamp(Math.round(+e.target.value), 40, 220)));
 $('speed').onchange = (e) => change(() => (song.speed = +e.target.value), { mix: true });
+for (const [name, text] of presets) {
+  const b = btn(name, () => {
+    if (song.world !== text) change(() => (song.world = text), { mix: true });
+  });
+  b.title = text;
+  $('worlds').append(b);
+}
 $('world-form').onsubmit = (e) => {
   e.preventDefault();
   change(() => (song.world = $('world').value.trim() || song.world), { mix: true });
   $('world').blur();
 };
+$('flyer-formation').replaceChildren(...flyerFormations.map(([k, name]) => new Option(name, k)));
+$('flyer-trail').replaceChildren(...flyerTrails.map(([k, name]) => new Option(name, k)));
+function setFlyer(patch) {
+  change(
+    () => {
+      song.flyer = { ...resolveFlyer(song), ...patch };
+    },
+    { mix: true },
+  );
+}
+function syncFlyer() {
+  const f = resolveFlyer(song);
+  sky.flyer(f);
+  const active = !!f.prompt.trim();
+  $('flyer-btn').classList.toggle('active', active);
+  $('flyer-prompt').value = f.prompt;
+  $('flyer-formation').value = f.formation;
+  $('flyer-trail').value = f.trail;
+  $('flyer-scale').value = f.scale;
+  $('flyer-scale-val').textContent = Number(f.scale).toFixed(2) + 'x';
+  for (const b of $('flyer-presets').children) {
+    b.setAttribute('aria-pressed', b.dataset.prompt === f.prompt);
+  }
+}
+for (const [name, prompt] of flyerPresets) {
+  const b = btn(name, () => setFlyer({ prompt }));
+  b.dataset.prompt = prompt;
+  $('flyer-presets').append(b);
+}
+$('flyer-btn').onclick = () => {
+  syncFlyer();
+  $('flyer-dialog').showModal();
+};
+$('reset-view').onclick = () => sky.resetCamera();
+$('flyer-form').onsubmit = (e) => {
+  e.preventDefault();
+  setFlyer({ prompt: $('flyer-prompt').value.trim() });
+};
+$('flyer-formation').onchange = (e) => setFlyer({ formation: e.target.value });
+$('flyer-trail').onchange = (e) => setFlyer({ trail: e.target.value });
+$('flyer-scale').oninput = (e) => {
+  const scale = Number(e.target.value);
+  $('flyer-scale-val').textContent = scale.toFixed(2) + 'x';
+  sky.flyer({ ...resolveFlyer(song), scale });
+};
+$('flyer-scale').onchange = (e) => setFlyer({ scale: Number(e.target.value) });
+$('flight').onclick = () => $('expand').click();
 $('expand').onclick = () => {
   const on = document.body.classList.toggle('expanded');
   $('expand').textContent = on ? 'Show editor' : 'Expand flight';
   window.scrollTo(0, 0);
-  if (!on) render(true);
+  layoutView();
+  $(!on && wide.matches ? 'flight' : 'expand').focus({ preventScroll: true });
 };
 $('zoom').oninput = () => {
   arrangement();
@@ -479,6 +652,70 @@ $('delete-track').onclick = () => {
 };
 $('track-name').onchange = (e) => change(() => (track().name = e.target.value.trim() || track().name));
 $('patch').replaceChildren(...Object.entries(patches).map(([k, [name]]) => new Option(name, k)));
+$('vis-role').replaceChildren(...visualRoles.map(([k, name]) => new Option(name, k)));
+$('vis-shape').replaceChildren(...visualShapes.map(([k, name]) => new Option(name, k)));
+$('vis-lane').replaceChildren(...visualLanes.map(([k, name]) => new Option(name, k)));
+$('vis-height').replaceChildren(...visualHeights.map(([k, name]) => new Option(name, k)));
+$('vis-react').replaceChildren(...visualReacts.map(([k, name]) => new Option(name, k)));
+function setVisual(patch, { replace = false } = {}) {
+  change(
+    () => {
+      const t = track();
+      t.visual = replace ? { ...patch } : { ...resolveVisual(t), ...patch };
+    },
+    { mix: true },
+  );
+}
+function livePreview(patch) {
+  const t = track();
+  if (!t) return;
+  const next = { ...resolveVisual(t), ...patch };
+  player.previewVisual(t.id, next);
+  if (patch.color !== undefined) {
+    const col = next.color || hues[next.role] || hues.lead;
+    $('editor').style.setProperty('--tone', col);
+  }
+}
+$('vis-toggle').onclick = () => {
+  synthVisualsOpen = !synthVisualsOpen;
+  if (track()) syncVisualControls(track());
+};
+$('vis-deep-toggle').onclick = () => {
+  deepVisualsOpen = !deepVisualsOpen;
+  if (track()) syncVisualControls(track());
+};
+$('vis-role').onchange = (e) => setVisual(visualPreset(e.target.value), { replace: true });
+$('vis-color').oninput = (e) => livePreview({ color: e.target.value });
+$('vis-color').onchange = (e) => setVisual({ color: e.target.value });
+$('vis-shape').onchange = (e) => setVisual({ shape: e.target.value });
+$('vis-lane').onchange = (e) => setVisual({ lane: e.target.value });
+$('vis-height').onchange = (e) => setVisual({ height: e.target.value });
+$('vis-react').onchange = (e) => setVisual({ react: e.target.value });
+$('vis-reset').onclick = () => {
+  const t = track();
+  if (!t) return;
+  if (t.audio) setVisual(visualPreset(resolveVisual(t).role), { replace: true });
+  else change(() => delete t.visual, { mix: true });
+};
+for (const [id, key, valId, fmt, extra] of [
+  ['vis-x', 'x', 'vis-x-val', (n) => (n > 0 ? '+' : '') + n.toFixed(1), { lane: 'custom' }],
+  ['vis-y', 'y', 'vis-y-val', (n) => (n > 0 ? '+' : '') + n.toFixed(1), { height: 'custom' }],
+  ['vis-dist', 'distance', 'vis-dist-val', (n) => String(Math.round(n)), {}],
+  ['vis-spread', 'spread', 'vis-spread-val', (n) => n.toFixed(2), {}],
+  ['vis-size', 'size', 'vis-size-val', (n) => n.toFixed(2), {}],
+  ['vis-drift', 'drift', 'vis-drift-val', (n) => n.toFixed(2), {}],
+  ['vis-rate', 'rate', 'vis-rate-val', (n) => n.toFixed(2) + 's', {}],
+  ['vis-sens', 'sensitivity', 'vis-sens-val', (n) => n.toFixed(2) + 'x', {}],
+]) {
+  $(id).oninput = (e) => {
+    const n = Number(e.target.value);
+    $(valId).textContent = fmt(n);
+    if (extra.lane) $('vis-lane').value = extra.lane;
+    if (extra.height) $('vis-height').value = extra.height;
+    livePreview({ ...extra, [key]: n });
+  };
+  $(id).onchange = (e) => setVisual({ ...extra, [key]: Number(e.target.value) });
+}
 $('patch').onchange = (e) =>
   change(
     () => {
@@ -524,18 +761,32 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key.toLowerCase() === 'f' || (e.key === 'Escape' && document.body.classList.contains('expanded')))
     $('expand').click();
+  if (e.key.toLowerCase() === 'r') sky.resetCamera();
   if (['Delete', 'Backspace'].includes(e.key) && track() && !track().audio && ni >= 0)
     $('delete-note').click();
 });
-let resizeTimer;
+// Pause before a note drag or text edit can cross into a different section.
+for (const id of ['roll', 'note-tools', 'section-name', 'bars']) {
+  $(id).addEventListener(
+    'pointerdown',
+    () => {
+      if (player.playing) pause();
+    },
+    true,
+  );
+}
+document.addEventListener('focusin', (e) => {
+  if (player.playing && e.target.matches('#section-name, #bars, #note-tools input, #note-tools select'))
+    pause();
+});
+// Height-only changes (including a phone keyboard) are handled by CSS and the canvas observer.
+let resizeTimer,
+  lastWidth = window.innerWidth;
 window.addEventListener('resize', () => {
+  if (lastWidth === window.innerWidth) return;
+  lastWidth = window.innerWidth;
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    if (map && !document.body.classList.contains('expanded')) {
-      arrangement();
-      editor(false);
-    }
-  }, 130);
+  resizeTimer = setTimeout(reflow, 100);
 });
 $('busy').showModal();
 $('work').textContent = 'Opening song…';
