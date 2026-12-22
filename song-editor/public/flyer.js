@@ -340,6 +340,237 @@ function buildHero(spec) {
   };
 }
 
+function buildCat(spec) {
+  const root = new T.Group();
+  const furMat = mat(spec.primary, { emissive: spec.primary, emissiveIntensity: spec.neon ? 0.45 : 0.14, roughness: 0.55 });
+  const bellyMat = mat(spec.accent, { emissive: spec.accent, emissiveIntensity: 0.12, roughness: 0.6 });
+  const noseMat = mat('#ff8fab', { emissive: '#ff8fab', emissiveIntensity: 0.25, roughness: 0.4 });
+  const eyeMat = mat('#7dff9b', { emissive: '#7dff9b', emissiveIntensity: 0.95, roughness: 0.15 });
+  const whiskerMat = mat('#f8fafc', { emissive: '#ffffff', emissiveIntensity: 0.2 });
+
+  // Streamlined supercat torso
+  const torso = new T.Mesh(new T.CapsuleGeometry(0.4, 1.05, 8, 14), furMat);
+  torso.rotation.x = Math.PI / 2;
+  root.add(torso);
+
+  const belly = new T.Mesh(new T.CapsuleGeometry(0.32, 0.82, 6, 10), bellyMat);
+  belly.rotation.x = Math.PI / 2;
+  belly.position.set(0, -0.14, 0.02);
+  root.add(belly);
+
+  // Cute round cat head + pointed ears + glowing eyes + whiskers
+  const headGroup = new T.Group();
+  headGroup.position.set(0, 0.18, -0.82);
+  const head = new T.Mesh(new T.SphereGeometry(0.42, 14, 12), furMat);
+  head.scale.set(1.06, 0.95, 0.95);
+  headGroup.add(head);
+
+  const muzzle = new T.Mesh(new T.SphereGeometry(0.17, 10, 8), bellyMat);
+  muzzle.scale.set(1.2, 0.78, 0.8);
+  muzzle.position.set(0, -0.08, -0.35);
+  const nose = new T.Mesh(new T.SphereGeometry(0.06, 8, 8), noseMat);
+  nose.position.set(0, -0.04, -0.46);
+  headGroup.add(muzzle, nose);
+
+  for (const s of [-1, 1]) {
+    const ear = new T.Mesh(new T.ConeGeometry(0.16, 0.38, 4), furMat);
+    ear.position.set(s * 0.24, 0.36, -0.02);
+    ear.rotation.z = s * -0.26;
+    ear.rotation.y = s * 0.25;
+    const innerEar = new T.Mesh(new T.ConeGeometry(0.09, 0.24, 4), noseMat);
+    innerEar.position.set(s * 0.24, 0.35, -0.08);
+    innerEar.rotation.z = s * -0.26;
+    const eye = new T.Mesh(new T.SphereGeometry(0.07, 8, 8), eyeMat);
+    eye.position.set(s * 0.16, 0.06, -0.36);
+    headGroup.add(ear, innerEar, eye);
+
+    // 3 whiskers per cheek
+    for (let i = -1; i <= 1; i++) {
+      const w = new T.Mesh(new T.BoxGeometry(0.36, 0.014, 0.014), whiskerMat);
+      w.position.set(s * 0.28, -0.07 + i * 0.04, -0.36);
+      w.rotation.z = s * i * 0.14;
+      w.rotation.y = s * -0.18;
+      headGroup.add(w);
+    }
+  }
+  root.add(headGroup);
+
+  // Stretched front & back paws
+  const paws = [];
+  for (const [sx, sy, sz, rotX, phase] of [
+    [-0.24, -0.04, -0.92, Math.PI / 2 - 0.12, 0],
+    [0.24, -0.04, -0.92, Math.PI / 2 - 0.12, 0.6],
+    [-0.25, -0.08, 0.92, Math.PI / 2 + 0.15, Math.PI],
+    [0.25, -0.08, 0.92, Math.PI / 2 + 0.15, Math.PI + 0.6],
+  ]) {
+    const pivot = new T.Group();
+    pivot.position.set(sx, sy, sz * 0.62);
+    const limb = new T.Mesh(new T.CapsuleGeometry(0.09, 0.56, 4, 8), furMat);
+    limb.rotation.x = rotX;
+    limb.position.set(0, 0, Math.sign(sz) * 0.3);
+    const tip = new T.Mesh(new T.SphereGeometry(0.105, 8, 8), bellyMat);
+    tip.position.set(0, 0, Math.sign(sz) * 0.62);
+    pivot.add(limb, tip);
+    root.add(pivot);
+    paws.push({ pivot, phase });
+  }
+
+  // Articulated sinuous swishing cat tail
+  const tail = [];
+  let host = new T.Group();
+  host.position.set(0, 0.16, 0.82);
+  root.add(host);
+  for (let i = 0; i < 6; i++) {
+    const seg = new T.Mesh(new T.CapsuleGeometry(0.085 - i * 0.008, 0.3, 4, 8), i === 5 ? bellyMat : furMat);
+    seg.rotation.x = Math.PI / 2;
+    seg.position.set(0, 0, 0.18);
+    host.add(seg);
+    tail.push(host);
+    const next = new T.Group();
+    next.position.set(0, 0, 0.34);
+    host.add(next);
+    host = next;
+  }
+
+  const cape = spec.hasCape ? addCape(root, spec.secondary, 0.95) : [];
+  const wings = spec.hasWings
+    ? [
+        addFeatheredWing(root, -1, furMat, bellyMat, 2.2, 0.9),
+        addFeatheredWing(root, 1, furMat, bellyMat, 2.2, 0.9),
+      ]
+    : [];
+
+  return {
+    root,
+    animate(t, energy) {
+      headGroup.rotation.z = Math.sin(t * 2.2) * 0.08;
+      for (const p of paws) p.pivot.rotation.x = Math.sin(t * 5.0 + p.phase) * 0.16;
+      tail.forEach((seg, i) => {
+        seg.rotation.y = Math.sin(t * 4.5 - i * 0.65) * 0.3;
+        seg.rotation.x = 0.14 + Math.cos(t * 3.8 - i * 0.55) * 0.16;
+      });
+      cape.forEach((seg, i) => {
+        seg.rotation.x = 0.08 + Math.sin(t * (9.0 + energy * 4) - i * 0.85) * (0.14 + i * 0.025);
+      });
+      for (const w of wings) {
+        w.root.rotation.z = w.side * (0.2 + Math.sin(t * 5.6) * 0.58);
+        w.outerPivot.rotation.z = w.side * Math.sin(t * 5.6 - 0.5) * 0.4;
+      }
+    },
+  };
+}
+
+function buildDog(spec) {
+  const root = new T.Group();
+  const furMat = mat(spec.primary, { emissive: spec.primary, emissiveIntensity: spec.neon ? 0.45 : 0.14, roughness: 0.58 });
+  const earMat = mat(spec.primary, { emissive: spec.primary, emissiveIntensity: 0.06, roughness: 0.68 });
+  const muzzleMat = mat(spec.accent, { emissive: spec.accent, emissiveIntensity: 0.1, roughness: 0.6 });
+  const collarMat = mat(spec.secondary, { emissive: spec.secondary, emissiveIntensity: 0.3, roughness: 0.35 });
+  const tagMat = mat('#fbbf24', { emissive: '#fbbf24', emissiveIntensity: 0.7, metalness: 0.7, roughness: 0.2 });
+  const noseMat = mat('#18181b', { roughness: 0.25, metalness: 0.2 });
+
+  // Athletic flying dog torso
+  const torso = new T.Mesh(new T.CapsuleGeometry(0.45, 1.2, 8, 14), furMat);
+  torso.rotation.x = Math.PI / 2;
+  root.add(torso);
+
+  // Collar + gold dog tag
+  const collar = new T.Mesh(new T.TorusGeometry(0.37, 0.065, 8, 18), collarMat);
+  collar.position.set(0, 0.08, -0.62);
+  const tag = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.04, 12), tagMat);
+  tag.rotation.x = Math.PI / 2;
+  tag.position.set(0, -0.34, -0.66);
+  root.add(collar, tag);
+
+  // Expressive canine head + boxy snout + floppy wind-blown ears
+  const headGroup = new T.Group();
+  headGroup.position.set(0, 0.24, -0.92);
+  const cranium = new T.Mesh(new T.SphereGeometry(0.4, 14, 12), furMat);
+  const snout = new T.Mesh(new T.BoxGeometry(0.38, 0.28, 0.52), muzzleMat);
+  snout.position.set(0, -0.08, -0.42);
+  const nose = new T.Mesh(new T.SphereGeometry(0.095, 10, 8), noseMat);
+  nose.scale.set(1.25, 0.85, 0.9);
+  nose.position.set(0, -0.02, -0.69);
+  const tongue = new T.Mesh(new T.BoxGeometry(0.14, 0.04, 0.22), mat('#ff6b8a', { roughness: 0.4 }));
+  tongue.position.set(0.06, -0.22, -0.52);
+  tongue.rotation.x = 0.45;
+  headGroup.add(cranium, snout, nose, tongue);
+
+  const ears = [];
+  for (const s of [-1, 1]) {
+    const eye = new T.Mesh(new T.SphereGeometry(0.065, 8, 8), noseMat);
+    eye.position.set(s * 0.18, 0.1, -0.34);
+    headGroup.add(eye);
+
+    const earPivot = new T.Group();
+    earPivot.position.set(s * 0.34, 0.16, -0.02);
+    const ear = new T.Mesh(new T.BoxGeometry(0.14, 0.48, 0.3), earMat);
+    ear.position.set(s * 0.08, -0.2, 0.06);
+    ear.rotation.z = s * 0.35;
+    earPivot.add(ear);
+    headGroup.add(earPivot);
+    ears.push({ earPivot, s });
+  }
+  root.add(headGroup);
+
+  // Heroic flying front & back legs
+  const legs = [];
+  for (const [sx, sy, sz, phase] of [
+    [-0.28, -0.08, -0.96, 0],
+    [0.28, -0.08, -0.96, 0.5],
+    [-0.28, -0.1, 0.98, Math.PI],
+    [0.28, -0.1, 0.98, Math.PI + 0.5],
+  ]) {
+    const pivot = new T.Group();
+    pivot.position.set(sx, sy, sz * 0.62);
+    const limb = new T.Mesh(new T.CapsuleGeometry(0.11, 0.62, 4, 8), furMat);
+    limb.rotation.x = Math.PI / 2;
+    limb.position.set(0, 0, Math.sign(sz) * 0.34);
+    const paw = new T.Mesh(new T.SphereGeometry(0.13, 8, 8), muzzleMat);
+    paw.position.set(0, -0.02, Math.sign(sz) * 0.68);
+    pivot.add(limb, paw);
+    root.add(pivot);
+    legs.push({ pivot, phase });
+  }
+
+  // Happy fast-wagging dog tail
+  const tailPivot = new T.Group();
+  tailPivot.position.set(0, 0.22, 0.92);
+  const tailMesh = new T.Mesh(new T.CapsuleGeometry(0.095, 0.72, 4, 8), furMat);
+  tailMesh.rotation.x = 0.75;
+  tailMesh.position.set(0, 0.26, 0.32);
+  tailPivot.add(tailMesh);
+  root.add(tailPivot);
+
+  const cape = spec.hasCape ? addCape(root, spec.secondary, 1.05) : [];
+  const wings = spec.hasWings
+    ? [
+        addFeatheredWing(root, -1, furMat, muzzleMat, 2.5, 1.0),
+        addFeatheredWing(root, 1, furMat, muzzleMat, 2.5, 1.0),
+      ]
+    : [];
+
+  return {
+    root,
+    animate(t, energy) {
+      // Wag faster with music energy!
+      tailPivot.rotation.z = Math.sin(t * (12 + energy * 8)) * 0.58;
+      for (const { earPivot, s } of ears) {
+        earPivot.rotation.z = s * (0.45 + Math.sin(t * (10 + energy * 5) + s) * 0.28);
+        earPivot.rotation.x = 0.35 + Math.cos(t * 8) * 0.14;
+      }
+      for (const l of legs) l.pivot.rotation.x = Math.sin(t * 4.5 + l.phase) * 0.14;
+      cape.forEach((seg, i) => {
+        seg.rotation.x = 0.08 + Math.sin(t * (9.5 + energy * 4) - i * 0.85) * (0.14 + i * 0.025);
+      });
+      for (const w of wings) {
+        w.root.rotation.z = w.side * (0.2 + Math.sin(t * 5.2) * 0.58);
+        w.outerPivot.rotation.z = w.side * Math.sin(t * 5.2 - 0.5) * 0.4;
+      }
+    },
+  };
+}
+
 function buildDragon(spec) {
   const root = new T.Group();
   const scaleMat = mat(spec.primary, { emissive: spec.primary, emissiveIntensity: spec.neon ? 0.45 : 0.16, roughness: 0.4, metalness: 0.25 });
@@ -678,6 +909,8 @@ export class FlyerActor {
     const builders = {
       unicorn: buildUnicorn,
       hero: buildHero,
+      cat: buildCat,
+      dog: buildDog,
       dragon: buildDragon,
       bird: buildBird,
       craft: buildCraft,

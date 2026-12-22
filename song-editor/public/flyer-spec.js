@@ -3,6 +3,8 @@ export const flyerPresets = [
   ['None', ''],
   ['Unicorn', 'White winged unicorn with rainbow mane and stardust trail'],
   ['Caped Hero', 'Caped superhero in royal blue suit with flowing crimson cape and gold emblem'],
+  ['Flying Cat', 'Orange tabby flying cat with flowing crimson cape and stardust trail'],
+  ['Flying Dog', 'Golden flying dog with flowing crimson cape and stardust trail'],
   ['Dragon', 'Crimson fire dragon with sweeping wings and ember trail'],
   ['Phoenix', 'Golden flame phoenix with radiant fire wings'],
   ['Starfighter', 'Sleek silver starfighter with glowing cyan thrusters'],
@@ -66,8 +68,10 @@ export function describeFlyer(raw = '') {
   const s = text.toLowerCase();
 
   let kind = 'hero';
-  if (/\b(unicorn|pegasus|alicorn|horse|pony|stallion|reindeer|deer|lion|tiger|wolf|cat|dog|fox|pegacorn)\b/.test(s))
-    kind = 'unicorn';
+  if (/\b(cat|kitty|kitten|feline|tabby|nyan|panther|cheetah|leopard|lion|tiger|lynx)\b/.test(s)) kind = 'cat';
+  else if (/\b(dog|puppy|pup|doggy|canine|hound|corgi|husky|retriever|beagle|labrador|poodle|bulldog|krypto|wolf|fox|shiba)\b/.test(s))
+    kind = 'dog';
+  else if (/\b(unicorn|pegasus|alicorn|horse|pony|stallion|reindeer|deer|pegacorn)\b/.test(s)) kind = 'unicorn';
   else if (/\b(dragon|wyvern|wyrm|gargoyle|pterodactyl|dinosaur|bat|hydra|serpent)\b/.test(s)) kind = 'dragon';
   else if (/\b(phoenix|bird|eagle|hawk|falcon|owl|raven|crow|swan|dove|parrot|flamingo|seagull|griffin|gryphon)\b/.test(s))
     kind = 'bird';
@@ -92,6 +96,8 @@ export function describeFlyer(raw = '') {
   const defaults = {
     unicorn: { primary: '#f4f7ff', secondary: '#fbbf24', accent: '#f472b6', trail: 'rainbow' },
     hero: { primary: '#2563eb', secondary: '#dc2626', accent: '#fbbf24', trail: 'stardust' },
+    cat: { primary: '#f59e0b', secondary: '#dc2626', accent: '#fde68a', trail: 'stardust' },
+    dog: { primary: '#eab308', secondary: '#dc2626', accent: '#fef08a', trail: 'stardust' },
     dragon: { primary: '#b91c1c', secondary: '#ff7a29', accent: '#fbbf24', trail: 'fire' },
     bird: { primary: '#f97316', secondary: '#fbbf24', accent: '#fef08a', trail: 'fire' },
     craft: { primary: '#cbd5e1', secondary: '#334155', accent: '#38e8ff', trail: 'neon' },
@@ -133,6 +139,32 @@ export function describeFlyer(raw = '') {
       accent = '#fde047';
     }
   }
+  if (kind === 'cat' && !cols.length) {
+    if (/\b(panther|black|tuxedo)\b/.test(s)) {
+      primary = '#1e2433';
+      secondary = '#a855f7';
+      accent = '#f4f7ff';
+    } else if (/\bnyan\b/.test(s)) {
+      primary = '#94a3b8';
+      secondary = '#f472b6';
+      accent = '#fde047';
+    }
+  }
+  if (kind === 'dog' && !cols.length) {
+    if (/\bkrypto\b/.test(s)) {
+      primary = '#f4f7ff';
+      secondary = '#dc2626';
+      accent = '#fbbf24';
+    } else if (/\b(husky|wolf)\b/.test(s)) {
+      primary = '#94a3b8';
+      secondary = '#38e8ff';
+      accent = '#f4f7ff';
+    } else if (/\bfox\b/.test(s)) {
+      primary = '#ea580c';
+      secondary = '#f4f7ff';
+      accent = '#fbbf24';
+    }
+  }
   if (ice && !cols.length) {
     primary = '#bae6fd';
     secondary = '#38bdf8';
@@ -152,7 +184,7 @@ export function describeFlyer(raw = '') {
     (kind === 'unicorn' && !/\b(wingless|no wings)\b/.test(s)) ||
     /\b(wing|winged|wings|pegasus|alicorn|angel|fairy|valkyrie)\b/.test(s);
   const hasCape =
-    (kind === 'hero' &&
+    ((kind === 'hero' || kind === 'cat' || kind === 'dog') &&
       !/\b(no cape|capeless|iron ?man|astronaut|spaceman|surfer|fairy|angel|robot|mech)\b/.test(s)) ||
     /\b(cape|caped)\b/.test(s);
   const hasHorn =
@@ -172,7 +204,7 @@ export function describeFlyer(raw = '') {
 
   let trail = defaults.trail;
   if (/\b(no trail|trail off)\b/.test(s)) trail = 'none';
-  else if (/\brainbow\b/.test(s)) trail = 'rainbow';
+  else if (/\b(rainbow|nyan)\b/.test(s)) trail = 'rainbow';
   else if (fire) trail = 'fire';
   else if (neon) trail = 'neon';
   else if (/\b(stardust|sparkle|magic|fairy|star)\b/.test(s)) trail = 'stardust';
