@@ -38,6 +38,7 @@ import { talk } from './talk.js';
 import { timeline } from './timeline.js';
 import { piano } from './roll.js';
 import { createHueSync } from './hue-sync.js';
+import { createJamMode } from './jam-mode.js';
 
 let song = fresh(true),
   assets = new Map(),
@@ -109,12 +110,29 @@ const player = new Transport(
   () => {
     if (videoRec?.active) stopVideoRecording();
     transport();
+    jamMode?.onSongEnd();
   },
 );
 const hueSync = createHueSync({
   $,
   getBpm: () => song.bpm || 128,
   getWorldKey: () => matchWorldVisual(song.world).label.split(' · ')[0],
+  notice,
+});
+const jamMode = createJamMode({
+  $,
+  getSong: () => song,
+  getAssets: () => assets,
+  player,
+  startPlayback: async () => {
+    if (!player.playing) await toggle();
+  },
+  stopPlayback: () => {
+    if (player.playing) pause();
+  },
+  seekTo: (sec) => seek(sec),
+  sky,
+  onHueBurst: (kind) => hueSync.burst(kind),
   notice,
 });
 function stopVideoRecording() {
@@ -429,7 +447,9 @@ function frame() {
   $('level').style.width = Math.min(100, metrics.rms * 240) + '%';
   updateLyricOverlay(now);
   sky.draw(clock, player.playing, metrics, song.speed);
-  hueSync.tick(performance.now(), player.playing, metrics);
+  const nowPerf = performance.now();
+  hueSync.tick(nowPerf, player.playing, metrics);
+  jamMode.tick(nowPerf);
   if (videoRec?.active) {
     videoRec.drawFrame();
     $('rec-time').textContent = 'REC ' + time(videoRec.elapsed);
@@ -1254,7 +1274,7 @@ $('untrim').onclick = () =>
     track().length = track().duration;
   });
 document.addEventListener('keydown', (e) => {
-  if (busy || document.querySelector('dialog[open]') || e.target.closest('input,select,textarea')) return;
+  if (jamMode.active || busy || document.querySelector('dialog[open]') || e.target.closest('input,select,textarea')) return;
   if (e.metaKey || e.ctrlKey) {
     if (e.key.toLowerCase() === 'z') {
       e.preventDefault();
@@ -1320,4 +1340,5 @@ try {
 render(true);
 transport();
 hueSync.wire();
+jamMode.wire();
 frame();

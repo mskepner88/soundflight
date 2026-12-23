@@ -535,6 +535,16 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
         state.sectionFlash = 0.95;
       }
     },
+    burst(kind) {
+      if (kind === 'overdrive') {
+        state.sectionFlash = 1.0;
+        state.leadHue = 0.54; // electric cyan
+        state.lead = 1.0;
+      } else if (kind === 'star') {
+        state.sectionFlash = Math.max(state.sectionFlash, 0.55);
+        state.vocals = Math.max(state.vocals, 0.85);
+      }
+    },
     setPlaying(playing) {
       playingNow = Boolean(playing);
     },

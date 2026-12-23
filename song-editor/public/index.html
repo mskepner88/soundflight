@@ -103,6 +103,7 @@
           ><button id="lyrics-btn" title="Show or edit on-screen lyrics">Lyrics</button
           ><button id="flyer-btn" title="Add or customize a flying character">Flyer</button
           ><button id="hue-btn" aria-pressed="false" title="Sync Philips Hue lights to stems and beats">Hue Lights</button
+          ><button id="jam-btn" class="gold" title="Play Guitar Hero rhythm mode with Space, I, O, P">Jam Mode</button
           ><button id="expand">Expand flight</button>
         </div>
       </div>
@@ -130,6 +131,117 @@
           <svg class="world-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
         </button>
         <div id="worlds" class="world-menu" role="listbox" aria-label="Quick worlds" hidden></div>
+      </div>
+      <div id="jam-overlay" class="jam-overlay" hidden>
+        <canvas id="jam-canvas" class="jam-canvas"></canvas>
+        <div class="jam-topbar">
+          <div class="jam-title-group">
+            <span class="jam-badge">JAM MODE</span>
+            <strong id="jam-song-title">Song</strong>
+          </div>
+          <div class="jam-top-controls">
+            <label class="jam-inline"
+              >Skill
+              <select id="jam-diff" aria-label="Jam Mode difficulty"></select>
+            </label>
+            <label class="jam-inline jam-check-inline">
+              <input id="jam-nofail" type="checkbox" checked /> No-Fail
+            </label>
+            <label class="jam-inline jam-check-inline">
+              <input id="jam-sfx" type="checkbox" checked /> SFX
+            </label>
+            <label class="jam-inline"
+              >Sync <strong id="jam-offset-val">0 ms</strong>
+              <input id="jam-offset" type="range" min="-120" max="120" step="5" value="0" />
+            </label>
+            <button id="jam-restart" type="button" title="Restart song (R)">Restart</button>
+            <button id="jam-exit" type="button" title="Exit Jam Mode (Esc)">Exit</button>
+          </div>
+        </div>
+
+        <div class="jam-side jam-side-left">
+          <div class="jam-mult-card">
+            <span class="jam-stat-label">MULTIPLIER</span>
+            <strong id="jam-mult" class="jam-mult-val">1x</strong>
+          </div>
+          <div class="jam-meters">
+            <div class="jam-meter-col">
+              <span class="jam-meter-label">ROCK</span>
+              <div class="jam-meter-track">
+                <div id="jam-rock-fill" class="jam-meter-fill" data-zone="green" style="height: 60%"></div>
+              </div>
+            </div>
+            <div class="jam-meter-col">
+              <span class="jam-meter-label">STAR</span>
+              <div class="jam-meter-track">
+                <div id="jam-star-fill" class="jam-meter-fill jam-star-fill" style="height: 0%"></div>
+              </div>
+            </div>
+          </div>
+          <button id="jam-overdrive-btn" class="jam-overdrive-btn" type="button" disabled>
+            Star Power 0%
+          </button>
+        </div>
+
+        <div class="jam-side jam-side-right">
+          <div class="jam-stat-card">
+            <span class="jam-stat-label">SCORE</span>
+            <strong id="jam-score" class="jam-score-val">0</strong>
+          </div>
+          <div class="jam-stat-card">
+            <span class="jam-stat-label">STREAK</span>
+            <strong id="jam-streak" class="jam-stat-num">0</strong>
+          </div>
+          <div class="jam-stat-card">
+            <span class="jam-stat-label">ACCURACY</span>
+            <strong id="jam-acc" class="jam-stat-num">100%</strong>
+          </div>
+          <div class="jam-stat-card">
+            <span class="jam-stat-label">BEST</span>
+            <strong id="jam-best" class="jam-best-val">None yet</strong>
+          </div>
+        </div>
+
+        <div id="jam-start-card" class="jam-modal">
+          <h2>Ready to Jam</h2>
+          <p id="jam-chart-meta" class="jam-meta"></p>
+          <div class="jam-keys-legend" aria-label="Keyboard controls">
+            <span class="jam-key lane-0"><kbd>SPACE</kbd> Lane 1</span>
+            <span class="jam-key lane-1"><kbd>I</kbd> Lane 2</span>
+            <span class="jam-key lane-2"><kbd>O</kbd> Lane 3</span>
+            <span class="jam-key lane-3"><kbd>P</kbd> Lane 4</span>
+          </div>
+          <p class="jam-tips">
+            Hold keys through glowing tails for sustain points. Hit cyan Star Phrases to charge Star Power, then tap
+            <kbd>Shift</kbd> or <kbd>Enter</kbd> for <strong>2x Overdrive</strong> (up to 8x).
+          </p>
+          <div class="jam-modal-actions">
+            <button id="jam-play-btn" type="button" class="gold jam-cta">Start Jam</button>
+          </div>
+        </div>
+
+        <div id="jam-results" class="jam-modal jam-results" hidden>
+          <h2 id="jam-res-title">Song Complete</h2>
+          <div class="jam-res-hero">
+            <div id="jam-res-grade" class="jam-grade">S</div>
+            <div>
+              <div id="jam-res-stars" class="jam-stars">★★★★★</div>
+              <div id="jam-res-score" class="jam-res-score">0</div>
+              <div class="jam-res-sub">
+                Accuracy <strong id="jam-res-acc">100%</strong> · Max Streak <strong id="jam-res-streak">0</strong>
+              </div>
+            </div>
+          </div>
+          <p id="jam-res-breakdown" class="jam-meta"></p>
+          <div class="jam-board-wrap">
+            <h3>High Scores (this song &amp; skill)</h3>
+            <ol id="jam-leaderboard" class="jam-leaderboard"></ol>
+          </div>
+          <div class="jam-modal-actions">
+            <button id="jam-replay" type="button" class="gold">Play Again</button>
+            <button id="jam-back" type="button">Back to Editor</button>
+          </div>
+        </div>
       </div>
     </section>
     <nav aria-label="Song transport">
