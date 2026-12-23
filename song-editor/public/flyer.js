@@ -149,14 +149,14 @@ function addClothCape(parent, color, width = 1.25, length = 3.0, y = 0.25, z = 0
     mesh,
     animate(t, energy) {
       const p = geo.attributes.position;
-      const spd = 9.5 + energy * 4.5;
+      // Constant phase speed on pre-accumulated animTime t so capes ripple smoothly with zero FM jitter
       for (let i = 0; i < p.count; i++) {
         const bx = base[i * 3];
         const bz = base[i * 3 + 2];
         const u = bz / length;
-        const amp = u * u * (0.34 + energy * 0.18);
-        const ripple = Math.sin(t * spd - bz * 2.4 + bx * 1.1) * amp + Math.cos(t * (spd * 0.65) - bz * 3.8) * amp * 0.35;
-        const sway = Math.sin(t * 4.8 - bz * 1.4) * u * 0.22;
+        const amp = u * u * (0.28 + energy * 0.16);
+        const ripple = Math.sin(t * 7.8 - bz * 2.4 + bx * 1.1) * amp + Math.cos(t * 5.1 - bz * 3.6) * amp * 0.35;
+        const sway = Math.sin(t * 4.2 - bz * 1.4) * u * 0.18;
         p.setXYZ(i, bx + sway, ripple - u * 0.16, bz);
       }
       p.needsUpdate = true;
@@ -300,10 +300,10 @@ function buildUnicorn(spec) {
   return {
     root,
     animate(t, energy) {
-      const flap = Math.sin(t * (5.2 + energy * 2.5));
+      const flap = Math.sin(t * 4.8);
       for (const w of wings) {
-        w.root.rotation.z = w.side * (0.24 + flap * 0.58);
-        w.outerPivot.rotation.z = w.side * Math.sin(t * (5.2 + energy * 2.5) - 0.55) * 0.42;
+        w.root.rotation.z = w.side * (0.22 + flap * (0.48 + energy * 0.12));
+        w.outerPivot.rotation.z = w.side * Math.sin(t * 4.8 - 0.55) * 0.36;
       }
       for (const l of legs) l.hip.rotation.x = 0.55 + Math.sin(t * 7.2 + l.phase) * 0.55;
       neckGroup.rotation.x = Math.sin(t * 3.6) * 0.07;
@@ -440,7 +440,7 @@ function buildKid(spec) {
       for (const { pivot, s } of arms) pivot.rotation.z = s * Math.sin(t * 3.8) * 0.1;
       for (const { legGroup, phase } of legs) legGroup.rotation.x = Math.sin(t * 4.8 + phase) * 0.12;
       for (const { pivot, i } of hairStrands) {
-        pivot.rotation.y = Math.sin(t * (7.5 + energy * 3) - i * 0.55) * 0.18;
+        pivot.rotation.y = Math.sin(t * 6.8 - i * 0.55) * (0.14 + energy * 0.06);
         pivot.rotation.x = Math.cos(t * 6.5 - i * 0.4) * 0.1;
       }
       for (const w of wings) {
@@ -733,8 +733,8 @@ function buildHero(spec) {
     animate(t, energy) {
       cape?.animate(t, energy);
       for (const { pivot, idx } of dreads) {
-        pivot.rotation.y = Math.sin(t * (7.2 + energy * 4.0) - idx * 0.48) * 0.16;
-        pivot.rotation.x = Math.cos(t * (6.4 + energy * 3.0) - idx * 0.35) * 0.12;
+        pivot.rotation.y = Math.sin(t * 6.4 - idx * 0.48) * (0.13 + energy * 0.05);
+        pivot.rotation.x = Math.cos(t * 5.6 - idx * 0.35) * (0.1 + energy * 0.04);
       }
       for (const w of wings) {
         w.root.rotation.z = w.side * (0.2 + Math.sin(t * 5.2) * 0.55);
@@ -974,10 +974,10 @@ function buildDog(spec) {
   return {
     root,
     animate(t, energy) {
-      tailPivot.rotation.z = Math.sin(t * (12 + energy * 8)) * 0.56;
+      tailPivot.rotation.z = Math.sin(t * 10.5) * (0.44 + energy * 0.14);
       for (const { earPivot, s } of ears) {
-        earPivot.rotation.z = s * (0.45 + Math.sin(t * (10 + energy * 5) + s) * 0.26);
-        earPivot.rotation.x = 0.35 + Math.cos(t * 8) * 0.14;
+        earPivot.rotation.z = s * (0.45 + Math.sin(t * 8.5 + s) * (0.2 + energy * 0.08));
+        earPivot.rotation.x = 0.35 + Math.cos(t * 7.2) * 0.12;
       }
       for (const l of legs) l.pivot.rotation.x = Math.sin(t * 4.5 + l.phase) * 0.14;
       cape?.animate(t, energy);
@@ -1050,10 +1050,10 @@ function buildDragon(spec) {
   return {
     root,
     animate(t, energy) {
-      const f = Math.sin(t * (4.1 + energy * 1.8));
+      const f = Math.sin(t * 3.8);
       for (const w of wings) {
-        w.root.rotation.z = w.side * (0.18 + f * 0.65);
-        w.outerPivot.rotation.z = w.side * Math.sin(t * (4.1 + energy * 1.8) - 0.6) * 0.48;
+        w.root.rotation.z = w.side * (0.18 + f * (0.54 + energy * 0.12));
+        w.outerPivot.rotation.z = w.side * Math.sin(t * 3.8 - 0.6) * 0.42;
       }
       neck.rotation.y = Math.sin(t * 2.4) * 0.14;
       tail.forEach((seg, i) => {
@@ -1105,10 +1105,10 @@ function buildBird(spec) {
   return {
     root,
     animate(t, energy) {
-      const f = Math.sin(t * (5.6 + energy * 2.2));
+      const f = Math.sin(t * 4.6);
       for (const w of wings) {
-        w.root.rotation.z = w.side * (0.12 + f * 0.62);
-        w.outerPivot.rotation.z = w.side * Math.sin(t * (5.6 + energy * 2.2) - 0.55) * 0.42;
+        w.root.rotation.z = w.side * (0.12 + f * (0.52 + energy * 0.12));
+        w.outerPivot.rotation.z = w.side * Math.sin(t * 4.6 - 0.55) * 0.38;
       }
       tailFan.rotation.x = Math.sin(t * 3.5) * 0.14;
     },
@@ -1248,7 +1248,7 @@ function buildWhale(spec) {
   return {
     root,
     animate(t, energy) {
-      tailPivot.rotation.x = Math.sin(t * (2.6 + energy * 1.4)) * 0.34;
+      tailPivot.rotation.x = Math.sin(t * 2.6) * (0.28 + energy * 0.1);
       for (const w of fins) w.root.rotation.z = w.side * (-0.12 + Math.sin(t * 2.6 - 0.8) * 0.2);
     },
   };
@@ -1295,8 +1295,8 @@ function buildButterfly(spec) {
   return {
     root,
     animate(t, energy) {
-      const f = Math.sin(t * (8.5 + energy * 3.5));
-      for (const { pivot, s } of wings) pivot.rotation.z = s * (0.28 + f * 0.72);
+      const f = Math.sin(t * 7.2);
+      for (const { pivot, s } of wings) pivot.rotation.z = s * (0.28 + f * (0.64 + energy * 0.12));
     },
   };
 }
@@ -1522,8 +1522,8 @@ function buildSaiyan(spec) {
       }
       for (const { lg, sx } of legs) lg.rotation.x = Math.sin(t * 3.5 + sx * 4) * 0.06;
       for (const k of kiSparks) {
-        const ang = k.a + t * (3.2 + energy * 4);
-        k.sp.position.set(Math.cos(ang) * k.r, Math.sin(ang) * k.r * 0.65, -0.4 + ((t * 4 + k.a) % 1.9));
+        const ang = k.a + t * 3.8;
+        k.sp.position.set(Math.cos(ang) * k.r, Math.sin(ang) * k.r * 0.65, -0.4 + ((t * 3.6 + k.a) % 1.9));
         k.sp.material.opacity = 0.45 + energy * 0.5;
       }
     },
@@ -1813,17 +1813,17 @@ function buildThunder(spec) {
     root,
     animate(t, energy) {
       cape.animate(t, energy);
-      lightningRing.rotation.z = t * (4 + energy * 8);
-      lightningRing.rotation.y = Math.sin(t * 5) * 0.6;
-      lightningRing.scale.setScalar(0.9 + energy * 0.55);
+      lightningRing.rotation.z = t * 5.2;
+      lightningRing.rotation.y = Math.sin(t * 4.2) * 0.55;
+      lightningRing.scale.setScalar(0.9 + energy * 0.45);
       for (const { piv, i } of hairStrands) {
-        piv.rotation.y = Math.sin(t * 8 - i * 0.6) * 0.2;
+        piv.rotation.y = Math.sin(t * 6.8 - i * 0.6) * 0.18;
       }
       for (const ar of arcs) {
-        const ang = ar.a + t * (5.5 + energy * 6);
-        const rad = 0.65 + Math.sin(t * 17 + ar.a) * 0.22;
-        ar.bolt.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.7, -0.6 + Math.sin(t * 11 + ar.a) * 0.7);
-        ar.bolt.rotation.set(Math.sin(t * 23 + ar.a) * 0.6, Math.cos(t * 19 + ar.a) * 0.6, ang);
+        const ang = ar.a + t * 6.0;
+        const rad = 0.65 + Math.sin(t * 11 + ar.a) * 0.2;
+        ar.bolt.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.7, -0.6 + Math.sin(t * 8 + ar.a) * 0.65);
+        ar.bolt.rotation.set(Math.sin(t * 12 + ar.a) * 0.5, Math.cos(t * 10 + ar.a) * 0.5, ang);
         ar.bolt.material.opacity = 0.35 + energy * 0.65;
       }
     },
@@ -1846,6 +1846,8 @@ export class FlyerActor {
     this.trailAcc = 0;
     this.trailStep = 0;
     this.pulseBoost = 0;
+    this.smoothEnergy = 0.12;
+    this.animTime = 0;
     this.stuntTime = -1;
     this.stuntCooldown = 3.5;
     this.stuntDir = 1;
@@ -1983,7 +1985,10 @@ export class FlyerActor {
   update({ dt, elapsed, distance, land, p, metrics, playing }) {
     if (!this.members.length) return;
     this.pulseBoost = Math.max(0, this.pulseBoost - dt * 2.2);
-    const energy = playing ? Math.min(1, (metrics?.rms || 0) * 3.2 + this.pulseBoost * 0.5) : 0.12;
+    const rawEnergy = playing ? Math.min(1, (metrics?.rms || 0) * 3.2 + this.pulseBoost * 0.5) : 0.12;
+    this.smoothEnergy += (rawEnergy - this.smoothEnergy) * Math.min(1, dt * 6.0);
+    const energy = this.smoothEnergy;
+    this.animTime += dt * (1 + energy * 0.32);
     const form = this.config.formation || 'v';
     const baseLead = 16 + Math.min(6, (this.members.length - 1) * 0.7);
     const camY = p.height + Math.sin(distance * 0.025) * 1.65 + Math.sin(distance * 0.009) * 1.4;
@@ -2044,7 +2049,7 @@ export class FlyerActor {
       );
       m.root.rotation.z = baseRoll + rollBonus;
       m.root.rotation.x = T.MathUtils.clamp(Math.cos(elapsed * 2.1 + m.phase) * 0.08 + energy * 0.14 + climbBonus * 0.08, -0.25, 0.38);
-      m.animatePart(elapsed + m.phase, energy);
+      m.animatePart(this.animTime + m.phase, energy);
 
       sumX += x;
       sumY += y;
