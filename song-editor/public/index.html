@@ -47,42 +47,6 @@
         <button id="help" aria-label="Editor help">?</button>
       </div>
     </header>
-    <section id="talk" aria-label="Talk to create">
-      <button id="mic" class="gold" aria-pressed="false" title="Talk (T)">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="9" y="3" width="6" height="11" rx="3" />
-          <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
-        </svg>
-        <span id="mic-label">Talk</span>
-      </button>
-      <form id="ask-form">
-        <input
-          id="ask"
-          maxlength="2000"
-          autocomplete="off"
-          aria-label="Describe a world and a song, or a change"
-          placeholder="Low over a snowy canyon at dawn, soft pads building to a huge chorus"
-        /><button id="send">Create</button>
-      </form>
-      <button id="tap" aria-pressed="false" title="Tap a rhythm with the space bar">Tap a beat</button>
-      <p id="heard" role="status"></p>
-      <span id="beat-chip" hidden
-        ><span id="beat-chip-text"></span><button id="beat-drop" aria-label="Forget this beat">Forget</button></span
-      >
-      <div id="tapper" role="group" aria-label="Tap a beat" hidden>
-        <button id="pad">Tap Space</button>
-        <div class="reading">
-          <span id="beat-info" role="status"></span>
-          <div id="beat-steps" aria-hidden="true"></div>
-        </div>
-        <div class="choices">
-          <button id="beat-half" title="Same taps, half the tempo">Half</button
-          ><button id="beat-double" title="Same taps, twice the tempo">Double</button
-          ><button id="beat-clear">Start over</button><button id="beat-cancel">Cancel</button
-          ><button id="beat-use" class="gold">Use this beat</button>
-        </div>
-      </div>
-    </section>
     <section id="sky" aria-label="Soundflight world">
       <canvas id="scene"></canvas>
       <div class="sky-controls">
@@ -105,6 +69,11 @@
         </div>
       </div>
       <span id="land"></span>
+      <div id="rec-bar" class="rec-bar" hidden>
+        <i class="rec-dot"></i>
+        <span id="rec-time">REC 0:00</span>
+        <button id="rec-stop" class="danger">Stop &amp; save video</button>
+      </div>
       <div id="worlds" role="group" aria-label="Quick worlds"></div>
     </section>
     <nav aria-label="Song transport">
@@ -322,6 +291,30 @@
       <button data-export="wav">Stereo WAV <small>Full mix · 16-bit</small></button>
       <button data-export="zip">WAV stems <small>One aligned WAV per audible track in a ZIP</small></button>
       <button data-export="mid">MIDI <small>Instrument notes and section markers only</small></button>
+      <hr class="export-rule" />
+      <h3 class="export-sub">Video + sound (YouTube / Reels / X)</h3>
+      <div class="render-options">
+        <label
+          >Video format
+          <select id="video-aspect"></select>
+        </label>
+        <label
+          >Capture range
+          <select id="video-range">
+            <option value="full">Full song (0:00 to end)</option>
+            <option value="clip">From current playhead (manual stop)</option>
+          </select>
+        </label>
+        <label class="flyer-check"
+          >Show song title overlay
+          <input id="video-title" type="checkbox" checked />
+        </label>
+      </div>
+      <button id="export-video" class="gold">
+        Record &amp; export video (.mp4 / .webm)<small
+          >Captures live 3D flight + stereo audio locally—you can orbit &amp; Auto-pan while recording</small
+        >
+      </button>
       <p>
         Mute, solo and gain apply. Compensation shifts every track equally. Instrument effects can add delay.
         Each stem runs through its own mix bus. MIDI ignores WAV settings.

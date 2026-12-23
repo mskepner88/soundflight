@@ -28,8 +28,8 @@ import { Transport, output, safeName } from './engine.js';
 import { view, $, btn, tone, waveform } from './view.js';
 import { hues } from './flight.js';
 import { presets } from './landscape.js';
-import { talk } from './talk.js';
 import { flyerPresets, flyerFormations, flyerTrails } from './flyer-spec.js';
+import { createVideoRecorder, videoAspects } from './record.js';
 import { timeline } from './timeline.js';
 import { piano } from './roll.js';
 
@@ -48,7 +48,8 @@ let revision = 0,
   busy = false,
   hasBackup = true,
   synthVisualsOpen = false,
-  deepVisualsOpen = false;
+  deepVisualsOpen = false,
+  videoRec = null;
 const undo = [],
   redo = [];
 const wide = matchMedia('(min-width: 1040px)');
@@ -96,8 +97,18 @@ const player = new Transport(
     sky.note(e);
     lanes.hit(e.track.id);
   },
-  () => transport(),
+  () => {
+    if (videoRec?.active) stopVideoRecording();
+    transport();
+  },
 );
+function stopVideoRecording() {
+  if (!videoRec) return;
+  const r = videoRec;
+  videoRec = null;
+  $('rec-bar').hidden = true;
+  r.stop();
+}
 const status = (text, error = false) => {
   $('saved').textContent = text;
   $('saved').classList.toggle('error', error);
@@ -380,6 +391,10 @@ function frame() {
   const metrics = player.sample();
   $('level').style.width = Math.min(100, metrics.rms * 240) + '%';
   sky.draw(clock, player.playing, metrics, song.speed);
+  if (videoRec?.active) {
+    videoRec.drawFrame();
+    $('rec-time').textContent = 'REC ' + time(videoRec.elapsed);
+  }
   requestAnimationFrame(frame);
 }
 function download(blob, name) {
@@ -467,6 +482,50 @@ $('export').onclick = () => {
     time(map.duration) + ' · ' + audible(song).length + ' enabled tracks · Entire arrangement';
   $('exports').showModal();
 };
+$('video-aspect').replaceChildren(...videoAspects.map(([k, label]) => new Option(label, k)));
+$('rec-stop').onclick = () => {
+  stopVideoRecording();
+  if (player.playing) pause();
+};
+$('export-video').onclick = async () => {
+  $('exports').close();
+  if (videoRec?.active) stopVideoRecording();
+  const range = $('video-range').value;
+  const aspect = $('video-aspect').value;
+  const showTitle = $('video-title').checked;
+  if (range === 'full') {
+    pause();
+    seek(0);
+  }
+  if (!player.playing) await toggle();
+  if (!player.playing) return;
+  try {
+    videoRec = createVideoRecorder({
+      sourceCanvas: $('scene'),
+      audioStream: player.audioStream,
+      title: song.title,
+      aspect,
+      showTitle,
+      onDone: (blob, ext) => {
+        download(blob, safeName(song.title) + '.' + ext);
+        notice('Saved ' + safeName(song.title) + '.' + ext + ' (' + (blob.size / 1048576).toFixed(1) + ' MB)');
+      },
+      onError: (err) => {
+        $('rec-bar').hidden = true;
+        notice(err.message || 'Video export failed.');
+      },
+    });
+    $('rec-bar').hidden = false;
+    $('rec-time').textContent = 'REC 0:00';
+    notice(
+      range === 'full'
+        ? 'Recording full video + audio… Stops and downloads automatically at song end.'
+        : 'Recording video + audio… Click Stop & save video anytime.',
+    );
+  } catch (err) {
+    notice(err.message || 'Could not start video recording.');
+  }
+};
 for (const b of document.querySelectorAll('[data-export]'))
   b.onclick = () => {
     $('exports').close();
@@ -482,45 +541,6 @@ for (const b of document.querySelectorAll('[data-export]'))
     });
   };
 $('help').onclick = () => $('guide').showModal();
-talk({
-  song: () => song,
-  pause,
-  preview: (text) => sky.change(text || song.world),
-  command(name) {
-    if (name === 'play' || name === 'pause') {
-      if (player.playing !== (name === 'play')) toggle();
-      return true;
-    }
-    if ($(name).disabled) return false;
-    $(name).click();
-    return true;
-  },
-  change(fn, mix) {
-    let result = [];
-    const before = JSON.stringify(song);
-    const trial = structuredClone(song);
-    if (!fn(trial)?.length && JSON.stringify(trial) === before) return result;
-    change(() => (result = fn(song) || []), { mix, center: true });
-    si = Math.min(si, song.sections.length - 1);
-    ti = Math.min(ti, song.tracks.length - 1);
-    render(true);
-    return result;
-  },
-  replace(next) {
-    change(
-      () => {
-        if (!next.flyer && song.flyer) next.flyer = structuredClone(song.flyer);
-        validate(next);
-        song = next;
-        assets = new Map();
-        si = ti = 0;
-        ni = -1;
-      },
-      { center: true },
-    );
-    if (song === next) seek(0);
-  },
-});
 $('title').onchange = (e) => change(() => (song.title = e.target.value.trim() || song.title));
 $('bpm').onchange = (e) => change(() => (song.bpm = clamp(Math.round(+e.target.value), 40, 220)));
 $('speed').onchange = (e) => change(() => (song.speed = +e.target.value), { mix: true });

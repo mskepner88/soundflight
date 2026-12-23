@@ -456,7 +456,7 @@ function buildHero(spec) {
   const suitMat = mat(spec.primary, { emissive: spec.primary, emissiveIntensity: spec.neon ? 0.42 : 0.14, roughness: 0.28, metalness: 0.26 });
   const bootMat = mat(spec.secondary, { emissive: spec.secondary, emissiveIntensity: 0.18, roughness: 0.3, metalness: 0.22 });
   const accentMat = mat(spec.accent, { emissive: spec.accent, emissiveIntensity: 0.72, roughness: 0.18, metalness: 0.68 });
-  const skinMat = mat(spec.hasHelmet ? spec.primary : '#f3c6a2', { roughness: 0.42, metalness: spec.hasHelmet ? 0.58 : 0.04 });
+  const skinMat = mat(spec.hasHelmet ? spec.primary : spec.skinColor || '#f3c6a2', { roughness: 0.42, metalness: spec.hasHelmet ? 0.58 : 0.04 });
 
   const body = new T.Group();
   root.add(body);
@@ -509,6 +509,7 @@ function buildHero(spec) {
   head.position.set(0, 0.14, -0.84);
   body.add(head);
 
+  const dreads = [];
   if (spec.hasHelmet) {
     const visor = new T.Mesh(new T.SphereGeometry(0.22, 16, 12), accentMat);
     visor.scale.set(1.12, 0.72, 0.85);
@@ -521,6 +522,103 @@ function buildHero(spec) {
     cone.position.set(0, 0.68, -0.74);
     cone.rotation.x = 0.22;
     body.add(brim, cone);
+  } else if (spec.hasDreads) {
+    // Signature full voluminous freeform dreadlocks/locs halo streaming back in the wind!
+    const locDark = mat('#241813', { roughness: 0.72 });
+    const locWarm = mat('#36241b', { roughness: 0.68 });
+    const crownBase = new T.Mesh(new T.IcosahedronGeometry(0.31, 2), locDark);
+    crownBase.scale.set(1.16, 1.04, 1.06);
+    crownBase.position.set(0, 0.24, -0.77);
+    body.add(crownBase);
+
+    // 26 sculpted articulated locs radiating from top, temples, sides, and back
+    const locDefs = [
+      // Top-crown voluminous burst
+      [-0.22, 0.44, -0.84, -0.45, 0.58],
+      [-0.1, 0.48, -0.86, -0.22, 0.62],
+      [0.02, 0.5, -0.86, 0.05, 0.64],
+      [0.14, 0.48, -0.85, 0.28, 0.6],
+      [0.24, 0.42, -0.82, 0.48, 0.58],
+      // Wide left & right temple/side freeform halo locs (key recognizable silhouette!)
+      [-0.32, 0.32, -0.84, -0.75, 0.68],
+      [-0.36, 0.2, -0.82, -0.95, 0.72],
+      [-0.34, 0.08, -0.78, -0.82, 0.66],
+      [-0.28, -0.02, -0.74, -0.62, 0.56],
+      [0.32, 0.32, -0.84, 0.75, 0.68],
+      [0.36, 0.2, -0.82, 0.95, 0.72],
+      [0.34, 0.08, -0.78, 0.82, 0.66],
+      [0.28, -0.02, -0.74, 0.62, 0.56],
+      // Upper-back streaming locs
+      [-0.24, 0.36, -0.68, -0.48, 0.74],
+      [-0.12, 0.4, -0.66, -0.2, 0.78],
+      [0.0, 0.42, -0.65, 0.0, 0.8],
+      [0.12, 0.4, -0.66, 0.2, 0.78],
+      [0.24, 0.36, -0.68, 0.48, 0.74],
+      // Mid-back shoulder-length locs
+      [-0.26, 0.22, -0.62, -0.52, 0.72],
+      [-0.14, 0.26, -0.6, -0.25, 0.76],
+      [0.0, 0.28, -0.59, 0.0, 0.78],
+      [0.14, 0.26, -0.6, 0.25, 0.76],
+      [0.26, 0.22, -0.62, 0.52, 0.72],
+      // Lower-nape locs
+      [-0.16, 0.1, -0.6, -0.3, 0.62],
+      [0.0, 0.12, -0.58, 0.0, 0.65],
+      [0.16, 0.1, -0.6, 0.3, 0.62],
+    ];
+    locDefs.forEach(([lx, ly, lz, splay, len], idx) => {
+      const pivot = new T.Group();
+      pivot.position.set(lx, ly, lz);
+      const locMat = idx % 3 === 0 ? locWarm : locDark;
+      const seg1 = new T.Mesh(new T.CapsuleGeometry(0.052, len * 0.58, 5, 8), locMat);
+      seg1.rotation.x = Math.PI / 2 - 0.18;
+      seg1.rotation.z = -splay * 0.42;
+      seg1.position.set(splay * 0.14, 0.03, len * 0.28);
+      const seg2 = new T.Mesh(new T.CapsuleGeometry(0.044, len * 0.48, 5, 8), locMat);
+      seg2.rotation.x = Math.PI / 2 + 0.08;
+      seg2.rotation.z = -splay * 0.52;
+      seg2.position.set(splay * 0.28, -0.02, len * 0.7);
+      pivot.add(seg1, seg2);
+      body.add(pivot);
+      dreads.push({ pivot, idx });
+    });
+
+    // Expressive eyes + dark brows
+    for (const s of [-1, 1]) {
+      const eye = makeEye('#4d3822', { size: 0.046 });
+      eye.position.set(s * 0.098, 0.16, -1.07);
+      const brow = new T.Mesh(new T.BoxGeometry(0.11, 0.028, 0.03), locDark);
+      brow.position.set(s * 0.1, 0.225, -1.07);
+      brow.rotation.z = s * -0.08;
+      body.add(eye, brow);
+    }
+  } else if (spec.hasLongHair) {
+    // Graceful long flowing blonde (or custom) hair streaming back past shoulders!
+    const hairMat = mat(spec.hairColor || '#f5d778', { emissive: spec.hairColor || '#f5d778', emissiveIntensity: 0.08, roughness: 0.36 });
+    const crown = new T.Mesh(new T.SphereGeometry(0.275, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
+    crown.position.set(0, 0.19, -0.8);
+    crown.rotation.x = 0.25;
+    body.add(crown);
+    for (let i = -4; i <= 4; i++) {
+      const pivot = new T.Group();
+      const angle = i * 0.28;
+      pivot.position.set(Math.sin(angle) * 0.24, 0.18 + (4 - Math.abs(i)) * 0.025, -0.78 + Math.cos(angle) * 0.2);
+      const len = 1.05 + (4 - Math.abs(i)) * 0.06;
+      const lock = new T.Mesh(new T.CapsuleGeometry(0.062, len, 6, 12), hairMat);
+      lock.rotation.x = Math.PI / 2 - 0.1;
+      lock.position.set(Math.sin(angle) * 0.08, -0.04, len * 0.5);
+      pivot.add(lock);
+      body.add(pivot);
+      dreads.push({ pivot, idx: i + 5 });
+    }
+    const cheekMat = mat('#ff9bb3', { roughness: 0.5, transparent: true, opacity: 0.55 });
+    for (const s of [-1, 1]) {
+      const eye = makeEye('#2563eb', { size: 0.045 });
+      eye.position.set(s * 0.092, 0.15, -1.07);
+      const cheek = new T.Mesh(new T.SphereGeometry(0.045, 8, 8), cheekMat);
+      cheek.scale.set(1.2, 0.7, 0.4);
+      cheek.position.set(s * 0.145, 0.09, -1.03);
+      body.add(eye, cheek);
+    }
   } else {
     const hair = new T.Mesh(new T.SphereGeometry(0.265, 18, 14), mat('#151720', { roughness: 0.55 }));
     hair.position.set(0, 0.2, -0.78);
@@ -530,6 +628,23 @@ function buildHero(spec) {
       eye.position.set(s * 0.095, 0.13, -1.07);
       body.add(eye);
     }
+  }
+
+  // Full sculpted dark beard, mustache & bright joyful smile
+  if (spec.hasBeard && !spec.hasHelmet) {
+    const beardMat = mat('#1d1512', { roughness: 0.76 });
+    const jaw = new T.Mesh(new T.SphereGeometry(0.245, 16, 12, 0, Math.PI * 2, Math.PI * 0.46, Math.PI * 0.54), beardMat);
+    jaw.scale.set(1.02, 1.08, 1.06);
+    jaw.position.set(0, 0.1, -0.87);
+    const chin = new T.Mesh(new T.SphereGeometry(0.16, 12, 10), beardMat);
+    chin.scale.set(1.1, 0.85, 0.9);
+    chin.position.set(0, -0.05, -0.98);
+    const stache = new T.Mesh(new T.CapsuleGeometry(0.036, 0.14, 4, 8), beardMat);
+    stache.rotation.z = Math.PI / 2;
+    stache.position.set(0, 0.055, -1.08);
+    const smile = new T.Mesh(new T.BoxGeometry(0.13, 0.042, 0.03), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.25, roughness: 0.15 }));
+    smile.position.set(0, 0.015, -1.09);
+    body.add(jaw, chin, stache, smile);
   }
 
   // Right arm stretched forward heroically + clenched fist
@@ -617,6 +732,10 @@ function buildHero(spec) {
     root,
     animate(t, energy) {
       cape?.animate(t, energy);
+      for (const { pivot, idx } of dreads) {
+        pivot.rotation.y = Math.sin(t * (7.2 + energy * 4.0) - idx * 0.48) * 0.16;
+        pivot.rotation.x = Math.cos(t * (6.4 + energy * 3.0) - idx * 0.35) * 0.12;
+      }
       for (const w of wings) {
         w.root.rotation.z = w.side * (0.2 + Math.sin(t * 5.2) * 0.55);
         w.outerPivot.rotation.z = w.side * Math.sin(t * 5.2 - 0.5) * 0.38;
@@ -746,6 +865,10 @@ function buildCat(spec) {
         seg.rotation.x = 0.14 + Math.cos(t * 3.8 - i * 0.55) * 0.14;
       });
       cape?.animate(t, energy);
+      for (const { pivot, idx } of dreads) {
+        pivot.rotation.y = Math.sin(t * (7.2 + energy * 4.0) - idx * 0.48) * 0.16;
+        pivot.rotation.x = Math.cos(t * (6.4 + energy * 3.0) - idx * 0.35) * 0.12;
+      }
       for (const w of wings) {
         w.root.rotation.z = w.side * (0.2 + Math.sin(t * 5.6) * 0.55);
         w.outerPivot.rotation.z = w.side * Math.sin(t * 5.6 - 0.5) * 0.38;
@@ -862,6 +985,10 @@ function buildDog(spec) {
       }
       for (const l of legs) l.pivot.rotation.x = Math.sin(t * 4.5 + l.phase) * 0.14;
       cape?.animate(t, energy);
+      for (const { pivot, idx } of dreads) {
+        pivot.rotation.y = Math.sin(t * (7.2 + energy * 4.0) - idx * 0.48) * 0.16;
+        pivot.rotation.x = Math.cos(t * (6.4 + energy * 3.0) - idx * 0.35) * 0.12;
+      }
       for (const w of wings) {
         w.root.rotation.z = w.side * (0.2 + Math.sin(t * 5.2) * 0.55);
         w.outerPivot.rotation.z = w.side * Math.sin(t * 5.2 - 0.5) * 0.38;

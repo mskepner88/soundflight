@@ -254,16 +254,27 @@ test('flyer prompt parser and song.flyer validation support presets and custom d
   assert.equal(dog.hasCape, true);
   assert.equal(dog.primary, '#f4f7ff');
 
-  const girl = describeFlyer('Adventure girl with medium brown hair');
+  const girl = describeFlyer('Girl with medium brown hair flying in a purple adventure cape');
   assert.equal(girl.kind, 'kid');
   assert.equal(girl.hairColor, '#6b4226');
   assert.equal(girl.isToddler, false);
 
-  const boy = describeFlyer('Little boy with longer blonde hair');
+  const boy = describeFlyer('Small boy with longer blonde hair flying in a blue star suit and red cape');
   assert.equal(boy.kind, 'kid');
   assert.equal(boy.hairColor, '#f4d36a');
   assert.equal(boy.hairLength, 'long');
   assert.equal(boy.isToddler, true);
+
+  const man = describeFlyer('Man with full dark dreadlocks, beard, navy jacket, and glowing purple cape');
+  assert.equal(man.kind, 'hero');
+  assert.equal(man.hasDreads, true);
+  assert.equal(man.hasBeard, true);
+
+  const woman = describeFlyer('Woman with fair skin, long golden blonde hair, emerald hero suit, and flowing rose gold cape');
+  assert.equal(woman.kind, 'hero');
+  assert.equal(woman.hasLongHair, true);
+  assert.equal(woman.skinColor, '#fde3d0');
+  assert.equal(woman.hairColor, '#f5d778');
 
   const s = fixture();
   s.flyer = {

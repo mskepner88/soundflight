@@ -1,8 +1,10 @@
 // Pure prompt parser and preset catalog for Soundflight flying characters.
 export const flyerPresets = [
   ['None', ''],
-  ['Sky Girl', 'Adventure girl with medium brown hair flying in a purple cape'],
-  ['Sky Boy', 'Little adventure boy with longer blonde hair flying in a blue star suit and red cape'],
+  ['Man', 'Man with full dark dreadlocks, beard, navy jacket, and glowing purple cape'],
+  ['Woman', 'Woman with fair skin, long golden blonde hair, emerald hero suit, and flowing rose gold cape'],
+  ['Girl', 'Girl with medium brown hair flying in a purple adventure cape'],
+  ['Boy', 'Small boy with longer blonde hair flying in a blue star suit and red cape'],
   ['Unicorn', 'White winged unicorn with rainbow mane and stardust trail'],
   ['Caped Hero', 'Caped superhero in royal blue suit with flowing crimson cape and gold emblem'],
   ['Flying Cat', 'Orange tabby flying cat with flowing crimson cape and stardust trail'],
@@ -88,7 +90,7 @@ export function describeFlyer(raw = '') {
   else if (/\b(butterfly|moth|dragonfly|bee|wasp|firefly)\b/.test(s)) kind = 'butterfly';
   else if (/\b(ufo|saucer|alien|comet|meteor|planet|orb)\b/.test(s)) kind = 'ufo';
   else if (
-    /\b(superman|hero|superhero|batman|iron ?man|thor|wonder|captain|caped|cape|angel|fairy|wizard|witch|astronaut|spaceman|surfer|hoverboard|knight|samurai|ninja|robot|mech|cyborg|santa|flash|goku|person|human)\b/.test(
+    /\b(dreadlocks?|dreads?|locs?|superman|hero|superhero|batman|iron ?man|thor|wonder|captain|caped|cape|angel|fairy|wizard|witch|astronaut|spaceman|surfer|hoverboard|knight|samurai|ninja|robot|mech|cyborg|santa|flash|goku|person|human|man|woman|builder|creator)\b/.test(
       s,
     )
   )
@@ -121,7 +123,15 @@ export function describeFlyer(raw = '') {
 
   // Named heroic/fantasy templates when explicit colors are omitted
   if (kind === 'hero') {
-    if (/\bbatman\b/.test(s) && !cols.length) {
+    if (/\b(dreadlocks?|dreads?|locs?|builder|creator)\b/.test(s) && !cols.length) {
+      primary = '#1e3a5f';
+      secondary = '#8b5cf6';
+      accent = '#fbbf24';
+    } else if (/\bwoman\b/.test(s) && !cols.length) {
+      primary = '#14b8a6';
+      secondary = '#f472b6';
+      accent = '#fde047';
+    } else if (/\bbatman\b/.test(s) && !cols.length) {
       primary = '#1e2433';
       secondary = '#111622';
       accent = '#fbbf24';
@@ -163,6 +173,12 @@ export function describeFlyer(raw = '') {
     if (/\b(long|longer)\b/.test(s)) hairLength = 'long';
     else if (/\bshort\b/.test(s)) hairLength = 'short';
     if (/\b(3 year|three year|toddler|little boy|small 3|small boy|little girl)\b/.test(s)) isToddler = true;
+  } else if (kind === 'hero') {
+    if (/\b(blonde|blond|golden blonde|yellow hair)\b/.test(s)) hairColor = '#f5d778';
+    else if (/\b(brown hair|brunette|chestnut)\b/.test(s)) hairColor = '#6b4226';
+    else if (/\b(red hair|ginger)\b/.test(s)) hairColor = '#c2410c';
+    else hairColor = '#151720';
+    if (/\b(long|longer|flowing hair)\b/.test(s)) hairLength = 'long';
   }
   if (kind === 'cat' && !cols.length) {
     if (/\b(panther|black|tuxedo)\b/.test(s)) {
@@ -220,6 +236,10 @@ export function describeFlyer(raw = '') {
   const hasBoard = /\b(surfer|hoverboard|skateboard|board)\b/.test(s);
   const hasJetpack = /\b(iron ?man|astronaut|spaceman|jetpack|robot|mech|rocket)\b/.test(s) && kind === 'hero';
   const hasHelmet = /\b(astronaut|spaceman|iron ?man|robot|mech|knight|cyber)\b/.test(s) && kind === 'hero';
+  const hasDreads = /\b(dreadlocks?|dreads?|locs?)\b/.test(s) && kind === 'hero';
+  const hasBeard = /\b(beard|bearded)\b/.test(s) && kind === 'hero';
+  const hasLongHair = (/\bwoman\b/.test(s) || hairLength === 'long') && !hasDreads && kind === 'hero';
+  const skinColor = /\bfair\b/.test(s) ? '#fde3d0' : hasDreads ? '#d69f7e' : '#f3c6a2';
   const isCar = /\b(car|delorean|truck|cybertruck)\b/.test(s);
   const isRocket = /\b(rocket|missile|shuttle)\b/.test(s);
 
@@ -252,6 +272,10 @@ export function describeFlyer(raw = '') {
     hasBoard,
     hasJetpack,
     hasHelmet,
+    hasDreads,
+    hasBeard,
+    hasLongHair,
+    skinColor,
     isCar,
     isRocket,
     hairColor,

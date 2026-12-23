@@ -17,6 +17,9 @@ const channel = (t) => {
 function graph(ctx, song, score, assets, live) {
   const tracks = Object.fromEntries(score.tracks.filter((t) => !t.audio).map((t) => [t.id, channel(t)]));
   const synth = new Synth(ctx, song.bpm, tracks);
+  const capture =
+    live && typeof ctx.createMediaStreamDestination === 'function' ? ctx.createMediaStreamDestination() : null;
+  if (capture) synth.analyser.connect(capture);
   const meters = new Map(),
     audioGains = new Map();
   function schedule(e, at) {
@@ -50,7 +53,7 @@ function graph(ctx, song, score, assets, live) {
       src.start(at, e.offset, e.duration);
     }
   }
-  return { synth, meters, audioGains, tracks, schedule };
+  return { synth, capture, meters, audioGains, tracks, schedule };
 }
 
 export class Transport {
@@ -61,6 +64,9 @@ export class Transport {
   }
   get playing() {
     return !!this.ctx;
+  }
+  get audioStream() {
+    return this.graph?.capture?.stream || null;
   }
   get clock() {
     return this.ctx ? this.graph.synth.visualClock() : 0;

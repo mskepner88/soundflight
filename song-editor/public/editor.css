@@ -865,6 +865,49 @@ nav {
   accent-color: var(--gold);
   cursor: pointer;
 }
+.rec-bar {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #140e16e0;
+  backdrop-filter: blur(14px);
+  border: 1px solid #ff5a7a88;
+  border-radius: 10px;
+  padding: 5px 8px 5px 12px;
+  font: 12px var(--mono);
+  color: #ffe4ea;
+}
+.rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff4769;
+  box-shadow: 0 0 10px #ff4769;
+}
+.export-rule {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 16px 0 12px;
+}
+.export-sub {
+  font-size: 14px;
+  font-weight: 620;
+  margin: 0 0 10px;
+  color: var(--text);
+}
+#export-video {
+  width: 100%;
+  text-align: left;
+  padding: 13px;
+  font-size: 14px;
+}
+#export-video small {
+  color: #2f261b;
+}
 #flyer-dialog {
   width: min(520px, 94%);
 }
