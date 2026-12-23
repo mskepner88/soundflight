@@ -76,6 +76,32 @@ test('computeLightFrame responds to stem hits across all modes with bounded RGB'
   }
 });
 
+test('chill mode applies smooth temporal slew instead of abrupt jumps', () => {
+  const channels = [{ id: 0, x: 0, y: 0, z: 0 }];
+  const state = createLightState();
+  const quiet = computeLightFrame(channels, state, {
+    dt: 0.033,
+    playing: true,
+    metrics: { rms: 0.02, bass: 0.02 },
+    mode: 'chill',
+    brightness: 0.8,
+    reactivity: 0.7,
+  })[0];
+  applyHitToState(state, { track: { role: 'drums' }, note: { midi: 36, velocity: 1 } });
+  const afterKick = computeLightFrame(channels, state, {
+    dt: 0.033,
+    playing: true,
+    metrics: { rms: 0.8, bass: 0.9 },
+    mode: 'chill',
+    brightness: 0.8,
+    reactivity: 0.7,
+  })[0];
+  // Smooth attack: single 33ms frame should glide gently, not jump >0.18 in any RGB channel
+  assert.ok(Math.abs(afterKick.r - quiet.r) < 0.18);
+  assert.ok(Math.abs(afterKick.g - quiet.g) < 0.18);
+  assert.ok(Math.abs(afterKick.b - quiet.b) < 0.18);
+});
+
 test('createHueController pairs with mock bridge, hides secrets, and writes 0600 config', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'soundflight-hue-'));
   const cfgPath = join(dir, 'hue.json');

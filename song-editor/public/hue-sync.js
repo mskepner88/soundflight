@@ -42,10 +42,10 @@ function addRgb(a, b, scale = 1) {
 }
 
 export const HUE_MODES = [
-  ['edm', 'EDM Club (stems + drops)'],
-  ['world', 'World Palette (matches 3D sky)'],
   ['chill', 'Chill Glow (smooth waves)'],
-  ['rave', 'Rave Strobe (beat flips)'],
+  ['world', 'World Palette (matches 3D sky)'],
+  ['edm', 'EDM Lounge (stems + soft pulse)'],
+  ['rave', 'Rave Strobe (high energy)'],
 ];
 
 export const WORLD_PALETTES = {
@@ -70,10 +70,14 @@ export function createLightState() {
     lead: 0,
     harmony: 0,
     leadHue: 0.76,
+    smoothHue: 0.76,
+    rmsSmooth: 0,
+    bassSmooth: 0,
     sectionFlash: 0,
     sectionIndex: 0,
     phase: 0,
     beatPhase: 0,
+    prevRgb: new Map(),
   };
 }
 
@@ -84,7 +88,7 @@ export function applyHitToState(state, event) {
   const midi = Number(event.note?.midi ?? 60);
   if (role === 'drums') {
     if (midi <= 42) state.kick = Math.max(state.kick, vel);
-    else state.snare = Math.max(state.snare, vel);
+    else state.snare = Math.max(state.snare, vel * 0.75);
   } else if (role === 'bass') {
     state.bass = Math.max(state.bass, vel);
   } else if (role === 'vocals') {
@@ -93,7 +97,7 @@ export function applyHitToState(state, event) {
     state.harmony = Math.max(state.harmony, vel);
   } else {
     state.lead = Math.max(state.lead, vel);
-    state.leadHue = ((midi - 48) * 0.045 + 0.72) % 1;
+    state.leadHue = ((midi - 48) * 0.03 + 0.74) % 1;
   }
 }
 
@@ -106,32 +110,42 @@ export function computeLightFrame(
     metrics = {},
     bpm = 128,
     worldKey = 'Cloud Palace',
-    mode = 'edm',
-    brightness = 0.85,
-    reactivity = 1.0,
+    mode = 'chill',
+    brightness = 0.8,
+    reactivity = 0.7,
   } = {},
 ) {
   const step = Math.min(0.12, Math.max(0.005, dt));
-  // Exponential decay tuned per musical element
-  state.kick *= Math.exp(-step * 9.5);
-  state.snare *= Math.exp(-step * 8.0);
-  state.bass *= Math.exp(-step * 4.5);
-  state.vocals *= Math.exp(-step * 3.6);
-  state.lead *= Math.exp(-step * 5.2);
-  state.harmony *= Math.exp(-step * 2.8);
-  state.sectionFlash *= Math.exp(-step * 3.2);
+  // Gentle musical envelope decay so bulbs breathe smoothly instead of flickering
+  state.kick *= Math.exp(-step * 4.2);
+  state.snare *= Math.exp(-step * 3.8);
+  state.bass *= Math.exp(-step * 2.4);
+  state.vocals *= Math.exp(-step * 2.0);
+  state.lead *= Math.exp(-step * 2.5);
+  state.harmony *= Math.exp(-step * 1.8);
+  state.sectionFlash *= Math.exp(-step * 1.6);
+
+  // Smooth shortest-arc hue glide so pitch changes never jump abruptly
+  let hueDiff = ((state.leadHue - state.smoothHue + 1.5) % 1) - 0.5;
+  state.smoothHue = (state.smoothHue + hueDiff * Math.min(1, step * 1.8) + 1) % 1;
 
   const beatsPerSec = Math.max(0.5, bpm / 60);
-  state.phase = (state.phase + step * (playing ? 0.35 : 0.09)) % 1;
-  state.beatPhase = (state.beatPhase + step * beatsPerSec * (playing ? 1 : 0.25)) % 4;
+  state.phase = (state.phase + step * (playing ? 0.085 : 0.045)) % 1;
+  state.beatPhase = (state.beatPhase + step * beatsPerSec * (playing ? 0.5 : 0.15)) % 4;
 
-  const rms = clamp01((metrics.rms || 0) * 2.4 * reactivity);
-  const bassLive = Math.max(state.bass, clamp01((metrics.bass || rms * 0.9) * 1.4 * reactivity));
-  const kickLive = clamp01(state.kick * reactivity);
-  const snareLive = clamp01(state.snare * reactivity);
-  const vocalLive = clamp01(state.vocals * reactivity);
-  const leadLive = clamp01(state.lead * reactivity);
-  const harmonyLive = clamp01(state.harmony * reactivity);
+  const rawRms = clamp01((metrics.rms || 0) * 1.9 * reactivity);
+  const rawBass = Math.max(state.bass * 0.85, clamp01((metrics.bass || rawRms * 0.85) * 1.15 * reactivity));
+  const meterAlpha = Math.min(1, step * (mode === 'rave' ? 12 : 4.5));
+  state.rmsSmooth += (rawRms - state.rmsSmooth) * meterAlpha;
+  state.bassSmooth += (rawBass - state.bassSmooth) * meterAlpha;
+
+  const rms = state.rmsSmooth;
+  const bassLive = state.bassSmooth;
+  const kickLive = clamp01(state.kick * reactivity * 0.75);
+  const snareLive = clamp01(state.snare * reactivity * 0.55);
+  const vocalLive = clamp01(state.vocals * reactivity * 0.8);
+  const leadLive = clamp01(state.lead * reactivity * 0.75);
+  const harmonyLive = clamp01(state.harmony * reactivity * 0.75);
   const maxB = clamp01(brightness);
 
   const palHex = WORLD_PALETTES[worldKey] || WORLD_PALETTES['Cloud Palace'];
@@ -140,63 +154,81 @@ export function computeLightFrame(
   const list = Array.isArray(channels) ? channels : [];
   const count = Math.max(1, list.length);
 
+  // Asymmetric per-bulb slew smoothing (velvety dim-up, extra-smooth fade-out)
+  const attackRate = mode === 'rave' ? 24 : mode === 'chill' ? 3.2 : 5.2;
+  const releaseRate = mode === 'rave' ? 14 : mode === 'chill' ? 1.9 : 2.8;
+  if (!(state.prevRgb instanceof Map)) state.prevRgb = new Map();
+
   return list.map((ch, idx) => {
     const normX = count > 1 ? idx / (count - 1) : 0.5;
     const isOuter = idx === 0 || idx === count - 1;
-    const isCenter = Math.abs(normX - 0.5) < 0.3;
-    const wave = 0.5 + 0.5 * Math.sin(state.phase * Math.PI * 2 + normX * Math.PI * 1.6);
+    const isCenter = Math.abs(normX - 0.5) < 0.34;
+    const wave = 0.5 + 0.5 * Math.sin(state.phase * Math.PI * 2 + normX * Math.PI * 1.25);
 
-    let rgb;
+    let target;
     if (!playing) {
-      // Gentle ambient breathing while paused with Hue Sync enabled
+      // Soft ambient room glow while paused
       const base = mixRgb(pA, pC, wave);
-      const dim = 0.14 + 0.06 * wave;
-      rgb = [base[0] * dim * maxB, base[1] * dim * maxB, base[2] * dim * maxB];
+      const dim = 0.22 + 0.06 * wave;
+      target = [base[0] * dim * maxB, base[1] * dim * maxB, base[2] * dim * maxB];
     } else if (mode === 'chill') {
-      const c1 = mixRgb(pA, pB, wave);
-      const c2 = mixRgb(c1, pC, vocalLive * 0.65 + harmonyLive * 0.45);
-      const level = clamp01(0.18 + rms * 0.58 + bassLive * 0.22 + state.sectionFlash * 0.2) * maxB;
-      rgb = [c2[0] * level, c2[1] * level, c2[2] * level];
+      // Rich slow-drifting color wash with velvety beat breathing
+      const driftHue = (0.72 + state.phase * 0.28 + state.sectionIndex * 0.14 + normX * 0.09) % 1;
+      const baseWash = mixRgb(hsvToRgb(driftHue, 0.78, 1), mixRgb(pA, pC, wave), 0.45);
+      const vocalTint = mixRgb(baseWash, pB, clamp01(vocalLive * 0.42 + harmonyLive * 0.32));
+      const warmLift = mixRgb(vocalTint, [1, 0.9, 0.82], clamp01(kickLive * 0.16 + state.sectionFlash * 0.18));
+      const level = clamp01(0.32 + rms * 0.34 + bassLive * 0.18 + kickLive * (isOuter ? 0.14 : 0.08)) * maxB;
+      target = [warmLift[0] * level, warmLift[1] * level, warmLift[2] * level];
     } else if (mode === 'rave') {
       const beatIdx = Math.floor(state.beatPhase * 2);
       const side = (idx + beatIdx) % 2 === 0;
       const hue = (state.phase * 1.4 + (side ? 0.0 : 0.52) + state.sectionIndex * 0.19) % 1;
-      const pulse = clamp01(0.12 + kickLive * 0.95 + (side ? 0.55 * rms : 0.2 * rms) + snareLive * 0.65);
-      rgb = hsvToRgb(hue, 0.95 - kickLive * 0.45, pulse * maxB);
-      if (state.sectionFlash > 0.15) rgb = mixRgb(rgb, [maxB, maxB, maxB], state.sectionFlash * 0.85);
+      const pulse = clamp01(0.18 + kickLive * 0.85 + (side ? 0.5 * rms : 0.2 * rms) + snareLive * 0.5);
+      target = hsvToRgb(hue, 0.92 - kickLive * 0.35, pulse * maxB);
+      if (state.sectionFlash > 0.15) target = mixRgb(target, [maxB, maxB, maxB], state.sectionFlash * 0.6);
     } else if (mode === 'world') {
       const base = mixRgb(pA, pC, wave);
-      let c = [base[0] * (0.2 + bassLive * 0.55), base[1] * (0.2 + bassLive * 0.55), base[2] * (0.2 + bassLive * 0.55)];
-      if (vocalLive > 0.05) c = addRgb(c, pB, vocalLive * (isCenter ? 0.85 : 0.4));
-      if (leadLive > 0.05) c = addRgb(c, pC, leadLive * (0.35 + 0.65 * wave));
-      if (kickLive > 0.08) c = addRgb(c, [1, 0.96, 0.9], kickLive * (isOuter ? 0.85 : 0.45));
-      if (state.sectionFlash > 0.08) c = mixRgb(c, [1, 0.98, 0.92], state.sectionFlash * 0.7);
-      rgb = [clamp01(c[0]) * maxB, clamp01(c[1]) * maxB, clamp01(c[2]) * maxB];
+      let c = [
+        base[0] * (0.34 + bassLive * 0.36 + rms * 0.16),
+        base[1] * (0.34 + bassLive * 0.36 + rms * 0.16),
+        base[2] * (0.34 + bassLive * 0.36 + rms * 0.16),
+      ];
+      if (vocalLive > 0.05) c = addRgb(c, pB, vocalLive * (isCenter ? 0.42 : 0.2));
+      if (leadLive > 0.05) c = addRgb(c, pC, leadLive * (0.2 + 0.32 * wave));
+      if (kickLive > 0.08) c = addRgb(c, [1, 0.94, 0.86], kickLive * (isOuter ? 0.28 : 0.14));
+      if (state.sectionFlash > 0.08) c = mixRgb(c, [1, 0.96, 0.9], state.sectionFlash * 0.28);
+      target = [clamp01(c[0]) * maxB, clamp01(c[1]) * maxB, clamp01(c[2]) * maxB];
     } else {
-      // EDM Club: purple/cyan bass floor, electric lead sweep, crisp gold-white kick punch, warm vocal glow
-      const bassHue = (0.76 + state.sectionIndex * 0.11 + wave * 0.08) % 1;
-      let c = hsvToRgb(bassHue, 0.92, clamp01(0.14 + bassLive * 0.68 + rms * 0.28));
-      const leadWave = 0.5 + 0.5 * Math.cos((state.beatPhase * 0.5 - normX) * Math.PI * 2);
+      // EDM Lounge: deep violet/indigo base, slow spatial lead wave, warm vocal glow, soft kick breath
+      const bassHue = (0.75 + state.sectionIndex * 0.1 + wave * 0.07) % 1;
+      let c = hsvToRgb(bassHue, 0.84, clamp01(0.28 + bassLive * 0.42 + rms * 0.22));
+      const leadWave = 0.5 + 0.5 * Math.cos((state.phase * 2 - normX) * Math.PI * 2);
       if (leadLive > 0.04 || harmonyLive > 0.04) {
-        const accent = hsvToRgb(state.leadHue, 0.88, clamp01(leadLive * 0.9 + harmonyLive * 0.55));
-        c = addRgb(c, accent, 0.35 + 0.65 * leadWave);
+        const accent = hsvToRgb(state.smoothHue, 0.8, clamp01(leadLive * 0.55 + harmonyLive * 0.4));
+        c = addRgb(c, accent, 0.22 + 0.38 * leadWave);
       }
       if (vocalLive > 0.04) {
-        const vocalRgb = [1.0, 0.48, 0.78];
-        c = addRgb(c, vocalRgb, vocalLive * (isCenter ? 0.8 : 0.35));
+        c = addRgb(c, [1.0, 0.55, 0.8], vocalLive * (isCenter ? 0.45 : 0.2));
       }
       if (snareLive > 0.08) {
-        c = addRgb(c, [0.35, 0.92, 1.0], snareLive * (isCenter ? 0.65 : 0.35));
+        c = addRgb(c, [0.45, 0.88, 1.0], snareLive * (isCenter ? 0.28 : 0.14));
       }
       if (kickLive > 0.08) {
-        const kickPunch = isOuter ? 0.92 : 0.52;
-        c = addRgb(c, [1.0, 0.92, 0.74], kickLive * kickPunch);
+        c = addRgb(c, [1.0, 0.91, 0.78], kickLive * (isOuter ? 0.34 : 0.18));
       }
       if (state.sectionFlash > 0.08) {
-        c = mixRgb(c, [1, 0.97, 1], state.sectionFlash * 0.75);
+        c = mixRgb(c, [1, 0.96, 0.98], state.sectionFlash * 0.3);
       }
-      rgb = [clamp01(c[0]) * maxB, clamp01(c[1]) * maxB, clamp01(c[2]) * maxB];
+      target = [clamp01(c[0]) * maxB, clamp01(c[1]) * maxB, clamp01(c[2]) * maxB];
     }
+
+    const prev = state.prevRgb.get(ch.id) || target;
+    const rgb = [0, 1, 2].map((i) => {
+      const rate = target[i] > prev[i] ? attackRate : releaseRate;
+      const alpha = 1 - Math.exp(-step * rate);
+      return prev[i] + (target[i] - prev[i]) * alpha;
+    });
+    state.prevRgb.set(ch.id, rgb);
 
     return {
       id: ch.id,
@@ -209,8 +241,8 @@ export function computeLightFrame(
 
 export function createHueSync({ $, getBpm, getWorldKey, notice }) {
   const state = createLightState();
-  const prefsKey = 'soundflight-hue-prefs-v1';
-  let prefs = { mode: 'edm', brightness: 0.85, reactivity: 1.0 };
+  const prefsKey = 'soundflight-hue-prefs-v2';
+  let prefs = { mode: 'chill', brightness: 0.8, reactivity: 0.7 };
   try {
     const saved = JSON.parse(localStorage.getItem(prefsKey) || '{}');
     if (saved && typeof saved === 'object') prefs = { ...prefs, ...saved };
