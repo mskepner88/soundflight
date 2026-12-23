@@ -136,6 +136,7 @@
         </button>
         <div id="worlds" class="world-menu" role="listbox" aria-label="Quick worlds" hidden></div>
       </div>
+      <div id="trick-bar" class="trick-bar" role="toolbar" aria-label="Flyer stunts and powers" hidden></div>
       <div id="jam-overlay" class="jam-overlay" hidden>
         <canvas id="jam-canvas" class="jam-canvas"></canvas>
         <div class="jam-topbar">
@@ -309,6 +310,9 @@
             >Scene <select id="section-world" aria-label="Section world scene"></select></label
           ><label title="Director Mode: switch camera automatically when this section plays"
             >Cam <select id="section-camera" aria-label="Section camera angle"></select
+          ></label
+          ><label title="Director Mode: fire a flyer stunt or signature power when this section starts"
+            >Stunt <select id="section-trick" aria-label="Section flyer stunt"></select
           ></label>
           <div class="grow"></div>
           <span class="dim" id="section-range"></span>
@@ -492,6 +496,10 @@
         <label class="flyer-check"
           >Auto-pan camera (360° orbit)
           <input id="flyer-autopan" type="checkbox" />
+        </label>
+        <label class="flyer-check" title="Automatically fire varied stunts and signature powers on drops"
+          >Auto stunts &amp; powers
+          <input id="flyer-autostunts" type="checkbox" checked />
         </label>
       </div>
     </dialog>

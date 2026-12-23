@@ -24,6 +24,7 @@ import {
   resolveFlyer,
   resolveLyrics,
   cameraPresets,
+  stuntPresets,
 } from './song.js';
 import { database, pack, openSong, decode } from './storage.js';
 import { Transport, output, safeName } from './engine.js';
@@ -32,6 +33,7 @@ import { hues } from './flight.js';
 import { describe, presets } from './landscape.js';
 import { worldThumbs, worldMeta } from './world-thumbs.js';
 import { flyerPresets, flyerFormations, flyerTrails } from './flyer-spec.js';
+import { flyerStunts, stuntByKey } from './flyer-stunts.js';
 import { createVideoRecorder, videoAspects } from './record.js';
 import { parseLyrics, activeLyric, lyricStyles, lyricSizes, lyricPositions } from './lyrics.js';
 import { talk } from './talk.js';
@@ -451,6 +453,8 @@ function sectionControls() {
   }
   const sc = $('section-camera');
   if (sc) sc.value = sec.camera || '';
+  const st = $('section-trick');
+  if (st) st.value = sec.trick || '';
 }
 function applySectionDirector(sec, { flash = true } = {}) {
   if (!sec) return;
@@ -460,6 +464,7 @@ function applySectionDirector(sec, { flash = true } = {}) {
     syncWorldPicker(sec.world);
   }
   if (sec.camera) sky.cameraPreset(sec.camera);
+  if (sec.trick) fireFlyerTrick(sec.trick, { manual: false });
 }
 // Keep the score and flight on the same transport. Updating the active section
 // must not seek, replace the ruler during a drag, or rebuild the audio graph.
@@ -888,6 +893,20 @@ if ($('section-camera')) {
     if (v) sky.cameraPreset(v);
   };
 }
+if ($('section-trick')) {
+  $('section-trick').replaceChildren(...stuntPresets.map(([k, label]) => new Option(label, k)));
+  $('section-trick').onchange = (e) => {
+    const v = e.target.value;
+    change(
+      () => {
+        if (v) song.sections[si].trick = v;
+        else delete song.sections[si].trick;
+      },
+      { mix: true },
+    );
+    if (v) fireFlyerTrick(v, { manual: true });
+  };
+}
 $('world-form').onsubmit = (e) => {
   e.preventDefault();
   change(() => (song.world = $('world').value.trim() || song.world), { mix: true });
@@ -1061,6 +1080,7 @@ function syncFlyer() {
   $('flyer-trail').value = f.trail;
   $('flyer-scale').value = f.scale;
   $('flyer-scale-val').textContent = Number(f.scale).toFixed(2) + 'x';
+  if ($('flyer-autostunts')) $('flyer-autostunts').checked = f.autoStunts !== false;
   for (const b of $('flyer-presets').children) {
     const p = b.dataset.prompt;
     b.setAttribute('aria-pressed', p ? f.prompts.includes(p) : count === 0);
@@ -1099,6 +1119,42 @@ $('flyer-btn').onclick = () => {
 $('reset-view').onclick = () => sky.resetCamera();
 $('auto-pan').onclick = () => sky.autoPan();
 $('flyer-autopan').onchange = (e) => sky.autoPan(e.target.checked);
+if ($('flyer-autostunts')) $('flyer-autostunts').onchange = (e) => setFlyer({ autoStunts: e.target.checked });
+
+// Live Trick Bar buttons + glowing active feedback
+let trickTimer = null;
+function fireFlyerTrick(kind, { manual = true } = {}) {
+  const active = sky.triggerStunt(kind, { manual });
+  if (!active) return null;
+  const bar = $('trick-bar');
+  if (bar) {
+    for (const b of bar.children) b.classList.toggle('active', b.dataset.stunt === active.id);
+    clearTimeout(trickTimer);
+    trickTimer = setTimeout(() => {
+      for (const b of bar.children) b.classList.remove('active');
+    }, Math.round(active.duration * 1000));
+  }
+  return active;
+}
+if ($('trick-bar')) {
+  const bar = $('trick-bar');
+  bar.replaceChildren(
+    ...flyerStunts.map((s) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'trick-pill' + (s.group === 'power' ? ' trick-power' : s.group === 'squad' ? ' trick-squad' : '');
+      b.dataset.stunt = s.id;
+      b.title = `${s.label} (Key ${s.key})`;
+      const k = document.createElement('kbd');
+      k.textContent = s.key;
+      const lbl = document.createElement('span');
+      lbl.textContent = s.short;
+      b.append(k, lbl);
+      b.onclick = () => fireFlyerTrick(s.id, { manual: true });
+      return b;
+    }),
+  );
+}
 $('flyer-form').onsubmit = (e) => {
   e.preventDefault();
   const text = $('flyer-prompt').value.trim();
@@ -1342,6 +1398,11 @@ document.addEventListener('keydown', (e) => {
     $('expand').click();
   if (e.key.toLowerCase() === 'r') sky.resetCamera();
   if (e.key.toLowerCase() === 'o') sky.autoPan();
+  if (stuntByKey[e.key] && !$('trick-bar')?.hidden) {
+    e.preventDefault();
+    fireFlyerTrick(stuntByKey[e.key].id, { manual: true });
+    return;
+  }
   if (['Delete', 'Backspace'].includes(e.key) && track() && !track().audio && ni >= 0)
     $('delete-note').click();
 });

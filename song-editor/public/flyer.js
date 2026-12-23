@@ -1,5 +1,6 @@
 import * as T from '/vendor/three.module.js';
 import { describeFlyer } from './flyer-spec.js';
+import { evalStunt, pickAutoStunt, signaturePowerForKind, stuntById } from './flyer-stunts.js';
 
 const rainbowHex = ['#ff5b7f', '#ff9f43', '#ffe66d', '#55efc4', '#54a0ff', '#b983ff'];
 
@@ -1848,9 +1849,14 @@ export class FlyerActor {
     this.pulseBoost = 0;
     this.smoothEnergy = 0.12;
     this.animTime = 0;
+    this.stemEnergy = { vocals: 0, drums: 0, bass: 0, lead: 0, harmony: 0, arp: 0 };
+    this.stuntKind = null;
     this.stuntTime = -1;
-    this.stuntCooldown = 3.5;
+    this.stuntCooldown = 3.2;
     this.stuntDir = 1;
+    this.stuntSerial = 0;
+    this.lastStunt = '';
+    this.vfxList = [];
     this.pivot = new T.Vector3();
     if (!list.length) return;
 
@@ -1885,6 +1891,7 @@ export class FlyerActor {
         animatePart: built.animate,
         index: i,
         phase: i * 1.15,
+        fxFired: false,
       });
     }
     if (!this.members.length) return;
@@ -1920,8 +1927,277 @@ export class FlyerActor {
     return this.members.length;
   }
 
-  pulse(strength = 0.5) {
+  pulse(strength = 0.5, role = 'rms') {
     this.pulseBoost = Math.min(1, this.pulseBoost + strength * 0.45);
+    if (role && Object.hasOwn(this.stemEnergy, role)) {
+      this.stemEnergy[role] = Math.min(1.2, this.stemEnergy[role] + strength * 0.65);
+    }
+  }
+
+  triggerStunt(kind, { manual = false } = {}) {
+    if (!this.members.length) return null;
+    const chosen = kind && stuntById[kind] ? kind : pickAutoStunt({ count: this.members.length, lastStunt: this.lastStunt, serial: this.stuntSerial });
+    this.stuntKind = chosen;
+    this.stuntTime = 0;
+    this.stuntDir = -this.stuntDir;
+    this.stuntSerial += 1;
+    this.lastStunt = chosen;
+    this.stuntCooldown = manual ? 6.0 : 6.8;
+    for (const m of this.members) m.fxFired = false;
+    return stuntById[chosen] || null;
+  }
+
+  getActiveStunt() {
+    if (this.stuntTime < 0 || !this.stuntKind) return null;
+    return stuntById[this.stuntKind] || null;
+  }
+
+  spawnVfx(kind, member, accentColor) {
+    const g = new T.Group();
+    g.position.copy(member.root.position);
+    g.quaternion.copy(member.root.quaternion);
+    const meshes = [];
+    const makeRing = (rIn, rOut, col, opacity = 0.58) => {
+      const geo = new T.RingGeometry(rIn, rOut, 32);
+      const m = new T.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity,
+        side: T.DoubleSide,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const mesh = new T.Mesh(geo, m);
+      g.add(mesh);
+      meshes.push(mesh);
+      return mesh;
+    };
+
+    let life = 0.95;
+    let updateFn = (u) => {
+      g.scale.setScalar(1 + u * 3.5);
+      for (const m of meshes) m.material.opacity = (1 - u) * 0.9;
+    };
+
+    if (kind === 'mach_cone') {
+      life = 0.72;
+      const coneGeo = new T.ConeGeometry(2.6, 5.2, 24, 1, true);
+      coneGeo.rotateX(-Math.PI / 2);
+      const coneMat = new T.MeshBasicMaterial({
+        color: '#b8f3ff',
+        transparent: true,
+        opacity: 0.44,
+        side: T.DoubleSide,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const cone = new T.Mesh(coneGeo, coneMat);
+      cone.position.set(0, 0, -0.8);
+      g.add(cone);
+      meshes.push(cone);
+      const ring = makeRing(1.5, 1.82, accentColor || '#38e8ff', 0.56);
+      ring.position.set(0, 0, 1.5);
+      updateFn = (u) => {
+        const sc = 0.65 + u * 1.65;
+        cone.scale.set(sc, sc, 0.9 + u * 1.1);
+        ring.scale.setScalar(0.85 + u * 2.1);
+        cone.material.opacity = (1 - u) * 0.42;
+        ring.material.opacity = (1 - u) * 0.54;
+      };
+    } else if (kind === 'solar_beam') {
+      life = 1.25;
+      const beamLen = 24;
+      const coreGeo = new T.CylinderGeometry(0.42, 0.58, beamLen, 16, 1, true);
+      coreGeo.rotateX(Math.PI / 2);
+      const coreMat = new T.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.95,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const core = new T.Mesh(coreGeo, coreMat);
+      core.position.set(0, 0, -beamLen / 2 - 1.2);
+      const haloGeo = new T.CylinderGeometry(0.95, 1.45, beamLen, 18, 1, true);
+      haloGeo.rotateX(Math.PI / 2);
+      const haloMat = new T.MeshBasicMaterial({
+        color: '#38e8ff',
+        transparent: true,
+        opacity: 0.65,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const halo = new T.Mesh(haloGeo, haloMat);
+      halo.position.set(0, 0, -beamLen / 2 - 1.2);
+      const r1 = makeRing(0.85, 1.08, '#fde047', 0.6);
+      const r2 = makeRing(1.15, 1.4, '#38e8ff', 0.54);
+      r1.position.z = -1.6;
+      r2.position.z = -5.5;
+      g.add(core, halo);
+      meshes.push(core, halo);
+      updateFn = (u) => {
+        g.position.copy(member.root.position);
+        const fade = u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85;
+        const pulse = 0.85 + Math.sin(u * Math.PI * 10) * 0.15;
+        core.scale.set(pulse * 0.75, pulse * 0.75, Math.min(1, u * 4.5));
+        halo.scale.set(pulse * 0.9, pulse * 0.9, Math.min(1, u * 4.2));
+        core.material.opacity = fade * 0.78;
+        halo.material.opacity = fade * 0.44;
+        r1.scale.setScalar(1 + u * 2.4);
+        r2.scale.setScalar(0.8 + u * 2.9);
+        r1.material.opacity = fade * 0.56;
+        r2.material.opacity = fade * 0.48;
+      };
+    } else if (kind === 'thunder_strike') {
+      life = 1.05;
+      for (let b = 0; b < 5; b++) {
+        const pts = [];
+        const spreadX = (b - 2) * 1.4;
+        const spreadY = ((b % 2) * 2 - 1) * 1.1;
+        for (let k = 0; k <= 7; k++) {
+          const f = k / 7;
+          const jit = k === 0 ? 0 : 0.85;
+          pts.push(
+            new T.Vector3(
+              spreadX * f + (Math.random() - 0.5) * jit,
+              spreadY * f + (Math.random() - 0.5) * jit,
+              -1.2 - f * 16.5,
+            ),
+          );
+        }
+        const curve = new T.CatmullRomCurve3(pts);
+        const boltGeo = new T.TubeGeometry(curve, 14, b === 2 ? 0.14 : 0.085, 6, false);
+        const boltMat = new T.MeshBasicMaterial({
+          color: b % 2 === 0 ? '#7df9ff' : '#ffffff',
+          transparent: true,
+          opacity: 0.95,
+          blending: T.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        });
+        const bolt = new T.Mesh(boltGeo, boltMat);
+        g.add(bolt);
+        meshes.push(bolt);
+      }
+      const r1 = makeRing(0.9, 1.5, '#38e8ff', 0.9);
+      updateFn = (u) => {
+        g.position.copy(member.root.position);
+        const flicker = Math.sin(u * Math.PI * 18) > -0.35 ? 1 : 0.3;
+        const fade = (1 - u) * flicker;
+        for (const m of meshes) m.material.opacity = fade * 0.92;
+        r1.scale.setScalar(1 + u * 5.2);
+      };
+    } else if (kind === 'psychic_nova') {
+      life = 1.2;
+      const orbGeo = new T.SphereGeometry(0.95, 18, 14);
+      const orbMat = new T.MeshBasicMaterial({
+        color: '#e879f9',
+        transparent: true,
+        opacity: 0.95,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const orb = new T.Mesh(orbGeo, orbMat);
+      g.add(orb);
+      meshes.push(orb);
+      const r1 = makeRing(1.1, 1.48, '#c084fc', 0.9);
+      const r2 = makeRing(1.5, 1.85, '#f0abfc', 0.8);
+      r2.rotation.x = Math.PI / 3;
+      updateFn = (u) => {
+        orb.position.set(0, 0, -1.8 - u * 18);
+        const sc = 0.7 + Math.sin(u * Math.PI) * 1.4;
+        orb.scale.setScalar(sc);
+        r1.position.copy(orb.position);
+        r2.position.copy(orb.position);
+        r1.scale.setScalar(1 + u * 3.4);
+        r2.scale.setScalar(1 + u * 4.2);
+        r1.rotation.z = u * 6;
+        r2.rotation.y = u * 8;
+        const fade = 1 - u * u;
+        orb.material.opacity = fade * 0.95;
+        r1.material.opacity = fade * 0.88;
+        r2.material.opacity = fade * 0.78;
+      };
+    } else if (kind === 'flame_burst') {
+      life = 1.15;
+      const coneGeo = new T.ConeGeometry(2.1, 14, 18, 1, true);
+      coneGeo.rotateX(Math.PI / 2);
+      const coneMat = new T.MeshBasicMaterial({
+        color: '#ff7a29',
+        transparent: true,
+        opacity: 0.82,
+        side: T.DoubleSide,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const cone = new T.Mesh(coneGeo, coneMat);
+      cone.position.set(0, 0, -8.2);
+      const innerGeo = new T.ConeGeometry(1.1, 11, 14, 1, true);
+      innerGeo.rotateX(Math.PI / 2);
+      const innerMat = new T.MeshBasicMaterial({
+        color: '#fde047',
+        transparent: true,
+        opacity: 0.92,
+        side: T.DoubleSide,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const inner = new T.Mesh(innerGeo, innerMat);
+      inner.position.set(0, 0, -6.8);
+      g.add(cone, inner);
+      meshes.push(cone, inner);
+      const r1 = makeRing(0.8, 1.45, '#ff5a1f', 0.88);
+      updateFn = (u) => {
+        g.position.copy(member.root.position);
+        const fade = u < 0.18 ? u / 0.18 : 1 - (u - 0.18) / 0.82;
+        const flick = 0.9 + Math.sin(u * Math.PI * 14) * 0.15;
+        cone.scale.set(flick * (0.7 + u * 0.7), flick * (0.7 + u * 0.7), Math.min(1, u * 3.8));
+        inner.scale.set(flick, flick, Math.min(1, u * 4.2));
+        r1.scale.setScalar(1 + u * 4.2);
+        cone.material.opacity = fade * 0.8;
+        inner.material.opacity = fade * 0.92;
+        r1.material.opacity = fade * 0.85;
+      };
+    } else if (kind === 'prism_wave') {
+      life = 1.25;
+      const rings = rainbowHex.slice(0, 5).map((col, idx) => {
+        const r = makeRing(0.8 + idx * 0.18, 0.96 + idx * 0.18, col, 0.62);
+        r.position.z = -1.2 - idx * 0.6;
+        return r;
+      });
+      updateFn = (u) => {
+        rings.forEach((r, idx) => {
+          const lu = Math.max(0, Math.min(1, u * 1.25 - idx * 0.08));
+          r.scale.setScalar(0.65 + lu * 3.1);
+          r.position.z = -1.4 - lu * (9 + idx * 2.2);
+          r.material.opacity = Math.sin(lu * Math.PI) * 0.58;
+        });
+      };
+    } else {
+      // hyper_pulse / burst / apex ring
+      life = 1.0;
+      const r1 = makeRing(0.95, 1.18, accentColor || '#e879f9', 0.58);
+      const r2 = makeRing(1.25, 1.44, '#ffffff', 0.48);
+      r2.rotation.x = Math.PI / 2;
+      updateFn = (u) => {
+        const sc = 0.8 + u * 3.3;
+        r1.scale.setScalar(sc);
+        r2.scale.setScalar(sc * 0.82);
+        const fade = 1 - u * u;
+        r1.material.opacity = fade * 0.55;
+        r2.material.opacity = fade * 0.44;
+      };
+    }
+
+    this.scene.add(g);
+    this.vfxList.push({ group: g, meshes, age: 0, life, updateFn });
   }
 
   trailColor(spec) {
@@ -2002,69 +2278,131 @@ export class FlyerActor {
       sumY = 0,
       sumZ = 0;
 
-    // Expressive chorus stunt: smooth 360-deg heroic barrel roll on sustained high-energy drops
-    this.stuntCooldown = Math.max(0, this.stuntCooldown - dt);
-    if (playing && energy > 0.72 && this.stuntTime < 0 && this.stuntCooldown <= 0) {
-      this.stuntTime = 0;
-      this.stuntDir = -this.stuntDir;
-      this.stuntCooldown = 9.5;
+    // Decay stem energies smoothly
+    for (const k of Object.keys(this.stemEnergy)) {
+      this.stemEnergy[k] = Math.max(0, this.stemEnergy[k] - dt * 1.9);
     }
-    let rollBonus = 0;
-    let climbBonus = 0;
+    if (playing && metrics) {
+      if (metrics.bass > 0.35) this.stemEnergy.bass = Math.max(this.stemEnergy.bass, metrics.bass);
+      if (metrics.high > 0.35) this.stemEnergy.drums = Math.max(this.stemEnergy.drums, metrics.high);
+    }
+
+    // Stem-triggered Auto-Choreography: cycles full aerobatics, squadron formations, and signature powers!
+    this.stuntCooldown = Math.max(0, this.stuntCooldown - dt);
+    if (playing && this.config.autoStunts !== false && this.stuntTime < 0 && this.stuntCooldown <= 0) {
+      const topRole =
+        this.stemEnergy.vocals > 0.68
+          ? 'vocals'
+          : this.stemEnergy.bass > 0.68
+            ? 'bass'
+            : this.stemEnergy.drums > 0.68
+              ? 'drums'
+              : energy > 0.66
+                ? 'rms'
+                : null;
+      if (topRole) {
+        const nextKind = pickAutoStunt({
+          role: topRole,
+          count: this.members.length,
+          lastStunt: this.lastStunt,
+          serial: this.stuntSerial,
+        });
+        this.triggerStunt(nextKind, { manual: false });
+      }
+    }
+
+    let stuntAnyActive = false;
+    let maxBoost = 0;
     if (this.stuntTime >= 0) {
       this.stuntTime += dt;
-      const dur = 1.25;
-      if (this.stuntTime >= dur) {
-        this.stuntTime = -1;
-      } else {
-        const u = this.stuntTime / dur;
-        const ease = u * u * (3 - 2 * u);
-        rollBonus = this.stuntDir * ease * Math.PI * 2;
-        climbBonus = Math.sin(u * Math.PI) * 1.4;
-      }
     }
 
     for (const m of this.members) {
       const slot = this.slotOffset(m.index, this.members.length, elapsed, form);
-      const s = distance + baseLead + slot.dz;
-      const x = land.path(s) + formDx + slot.dx;
+      const st =
+        this.stuntTime >= 0 && this.stuntKind
+          ? evalStunt(this.stuntKind, this.stuntTime, {
+              dir: this.stuntDir,
+              index: m.index,
+              count: this.members.length,
+            })
+          : { active: false, dx: 0, dy: 0, dz: 0, rx: 0, ry: 0, rz: 0, boost: 0, fxProgress: -1 };
+      if (st.active) stuntAnyActive = true;
+      if (st.boost > maxBoost) maxBoost = st.boost;
+
+      const s = distance + baseLead + slot.dz - st.dz;
+      const x = land.path(s) + formDx + slot.dx + st.dx;
       const aheadX = land.path(s + 5) + formDx + slot.dx;
       const slope = aheadX - x;
       const hoverY =
         camY -
         (p.canyon ? 1.1 : 2.2) +
         slot.dy +
-        climbBonus +
+        st.dy +
         Math.sin(elapsed * 2.1 + m.phase) * 0.6 +
         energy * 1.35;
-      const minGround = land.ground(x, s) + 2.2;
+      const groundClear = this.stuntKind === 'skim' && st.active ? 1.35 : 2.2;
+      const minGround = land.ground(x, s) + groundClear;
       const y = Math.max(minGround, hoverY);
 
       m.root.position.set(x, y, -s);
-      m.root.rotation.y = Math.atan2(-(aheadX - x), 5) * 0.6;
+      m.root.rotation.y = Math.atan2(-(aheadX - x), 5) * 0.6 + st.ry;
       const baseRoll = T.MathUtils.clamp(
         -slope * 0.24 - (form === 'weave' ? Math.cos(elapsed * 1.15) * 0.35 : 0),
         -0.6,
         0.6,
       );
-      m.root.rotation.z = baseRoll + rollBonus;
-      m.root.rotation.x = T.MathUtils.clamp(Math.cos(elapsed * 2.1 + m.phase) * 0.08 + energy * 0.14 + climbBonus * 0.08, -0.25, 0.38);
-      m.animatePart(this.animTime + m.phase, energy);
+      m.root.rotation.z = baseRoll + st.rz;
+      const basePitch = T.MathUtils.clamp(Math.cos(elapsed * 2.1 + m.phase) * 0.08 + energy * 0.14, -0.25, 0.38);
+      m.root.rotation.x = basePitch + st.rx;
+      m.animatePart(this.animTime + m.phase, Math.min(1, energy + st.boost * 0.45));
+
+      // Trigger bespoke 3D VFX once per member when stunt reaches its FX apex!
+      if (st.fxProgress >= 0 && !m.fxFired) {
+        m.fxFired = true;
+        if (this.stuntKind === 'dash') {
+          this.spawnVfx('mach_cone', m, m.spec.accent);
+        } else if (this.stuntKind === 'power') {
+          this.spawnVfx(signaturePowerForKind(m.spec.kind), m, m.spec.accent);
+        } else if (this.stuntKind === 'burst' || this.stuntKind === 'loop' || this.stuntKind === 'skim') {
+          if (m.index < 5) this.spawnVfx('hyper_pulse', m, m.spec.accent);
+        }
+      }
 
       sumX += x;
       sumY += y;
       sumZ += -s;
     }
 
+    if (this.stuntTime >= 0 && !stuntAnyActive) {
+      this.stuntTime = -1;
+      this.stuntKind = null;
+    }
+
+    // Update & clean up active 3D stunt VFX meshes
+    this.vfxList = this.vfxList.filter((fx) => {
+      fx.age += dt;
+      if (fx.age >= fx.life) {
+        for (const mesh of fx.meshes) {
+          mesh.geometry?.dispose();
+          mesh.material?.dispose();
+        }
+        fx.group.removeFromParent();
+        return false;
+      }
+      fx.updateFn(fx.age / fx.life);
+      return true;
+    });
+
     const n = this.members.length;
     this.pivot.set(sumX / n, sumY / n, sumZ / n);
     this.lightRig.position.copy(this.pivot);
-    if (this.rimLight) this.rimLight.intensity = 5.4 + energy * 5.2;
+    if (this.rimLight) this.rimLight.intensity = 5.4 + energy * 5.2 + maxBoost * 4.5;
     if (this.aura) {
       this.aura.position.copy(this.pivot);
-      const auraScale = (3.4 + energy * 4.2) * (this.config.scale ?? 1);
+      const auraScale = (3.4 + energy * 4.2 + maxBoost * 2.8) * (this.config.scale ?? 1);
       this.aura.scale.setScalar(auraScale);
-      this.aura.material.opacity = playing ? T.MathUtils.clamp((energy - 0.18) * 0.62, 0.06, 0.48) : 0.08;
+      this.aura.material.opacity = playing || maxBoost > 0.05 ? T.MathUtils.clamp((energy - 0.18) * 0.62 + maxBoost * 0.35, 0.06, 0.68) : 0.08;
     }
 
     // Emit shared budget of glowing world-space trail particles distributed across the squadron
@@ -2119,6 +2457,14 @@ export class FlyerActor {
   }
 
   dispose() {
+    for (const fx of this.vfxList) {
+      for (const mesh of fx.meshes) {
+        mesh.geometry?.dispose();
+        mesh.material?.dispose();
+      }
+      fx.group.removeFromParent();
+    }
+    this.vfxList = [];
     for (const tr of this.trails) {
       tr.sprite.material.dispose();
       tr.sprite.removeFromParent();

@@ -1,4 +1,6 @@
 import { initialWorld } from './landscape.js';
+import { flyerStuntKeys, stuntPresets } from './flyer-stunts.js';
+export { stuntPresets };
 const flyerFormationKeys = ['v', 'circle', 'line', 'echelon', 'swarm', 'weave', 'center', 'left', 'right'];
 const flyerTrailKeys = ['auto', 'stardust', 'rainbow', 'fire', 'neon', 'none'];
 const lyricStyleKeys = ['cinema', 'glow', 'karaoke'];
@@ -281,6 +283,7 @@ export function validate(song) {
     if (f.scale !== undefined) check(num(f.scale, 0.4, 2.5));
     if (f.formation !== undefined) check(flyerFormationKeys.includes(f.formation));
     if (f.trail !== undefined) check(flyerTrailKeys.includes(f.trail));
+    if (f.autoStunts !== undefined) check(typeof f.autoStunts === 'boolean');
   }
   if (song.lyrics !== undefined) {
     const l = song.lyrics;
@@ -355,6 +358,7 @@ export function validate(song) {
       );
       if (s.world !== undefined) check(typeof s.world === 'string' && s.world.length <= 400);
       if (s.camera !== undefined) check(cameraPresetKeys.includes(s.camera));
+      if (s.trick !== undefined) check(flyerStuntKeys.includes(s.trick));
     ids.add(s.id);
     for (const [k, notes] of Object.entries(s.parts)) {
       check(parts.has(k) && Array.isArray(notes));

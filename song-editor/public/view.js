@@ -48,18 +48,20 @@ export function view() {
     const b = $('reset-view');
     const ap = $('auto-pan');
     const apCheck = $('flyer-autopan');
+    const tb = $('trick-bar');
     if (!world) return;
     const s = world.getCameraState();
+    const hasFlyer =
+      (Array.isArray(flyerConfig?.prompts) && flyerConfig.prompts.length > 0) || !!flyerConfig?.prompt?.trim();
     if (b)
       b.hidden =
         !s.autoPan && Math.abs(s.tYaw) < 0.01 && Math.abs(s.tPitch) < 0.01 && Math.abs(s.tDist - 1) < 0.02;
     if (ap) {
-      const hasFlyer =
-        (Array.isArray(flyerConfig?.prompts) && flyerConfig.prompts.length > 0) || !!flyerConfig?.prompt?.trim();
       ap.hidden = !hasFlyer && !s.autoPan;
       ap.setAttribute('aria-pressed', !!s.autoPan);
       ap.classList.toggle('active', !!s.autoPan);
     }
+    if (tb) tb.hidden = !hasFlyer;
     if (apCheck) apCheck.checked = !!s.autoPan;
   };
   canvas.addEventListener('pointerdown', (e) => {
@@ -127,6 +129,12 @@ export function view() {
       flyerConfig = config;
       world?.setFlyer(config);
       syncResetBtn();
+    },
+    triggerStunt(kind, opts) {
+      return world?.triggerStunt(kind, opts) || null;
+    },
+    getActiveStunt() {
+      return world?.getActiveStunt() || null;
     },
     stageVideo(videoEl, enabled) {
       stageVideoEl = videoEl || null;

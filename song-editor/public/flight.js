@@ -150,6 +150,12 @@ export class Flight {
     const hasAny = (Array.isArray(config?.prompts) && config.prompts.length > 0) || !!config?.prompt;
     this.flyer = hasAny ? new FlyerActor(this.scene, this.map, config) : null;
   }
+  triggerStunt(kind, opts) {
+    return this.flyer?.triggerStunt(kind, opts) || null;
+  }
+  getActiveStunt() {
+    return this.flyer?.getActiveStunt() || null;
+  }
   setStageVideo(videoEl, enabled) {
     if (this.stageScreen) {
       this.stageScreen.group.removeFromParent();
@@ -316,7 +322,7 @@ export class Flight {
       side,
     });
     if (this.events.length > 100) this.releaseEvent(this.events.shift());
-    this.flyer?.pulse(velocity);
+    this.flyer?.pulse(velocity, role);
   }
   releaseEvent(e) {
     e.star.material.dispose();

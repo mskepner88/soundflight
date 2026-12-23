@@ -1226,6 +1226,7 @@ body.jam-open #sky {
 }
 body.jam-open .sky-controls,
 body.jam-open #world-picker,
+body.jam-open #trick-bar,
 body.jam-open #talk,
 body.jam-open .flight-bar,
 body.jam-open header,
@@ -1777,6 +1778,7 @@ body.stage-video-blend #scene {
 }
 .sky-controls,
 #world-picker,
+#trick-bar,
 #lyric-stage,
 #rec-bar {
   z-index: 5;
@@ -1855,4 +1857,90 @@ body.stage-video-blend #scene {
 .video-tune-row label {
   font-size: 12px;
   color: var(--muted);
+}
+
+/* Live Flyer Stunts & Signature Powers HUD Bar (top-right across from World Picker — zero bottom HUD overlap) */
+.trick-bar {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  max-width: min(620px, calc(100% - 210px));
+  padding: 5px 6px;
+  border-radius: 12px;
+  background: rgba(14, 11, 24, 0.72);
+  border: 1px solid rgba(232, 121, 249, 0.24);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.trick-bar[hidden] {
+  display: none;
+}
+.trick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(24, 19, 40, 0.85);
+  color: #e9e4f5;
+  font: 600 11.5px/1 var(--sans, system-ui, sans-serif);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.trick-pill kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(233, 228, 245, 0.78);
+  font: 700 9.5px/1 var(--mono, monospace);
+}
+.trick-pill:hover {
+  border-color: rgba(232, 121, 249, 0.65);
+  background: rgba(46, 26, 74, 0.92);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+.trick-pill.trick-squad {
+  border-color: rgba(45, 212, 191, 0.34);
+}
+.trick-pill.trick-power {
+  border-color: rgba(232, 121, 249, 0.52);
+  background: rgba(58, 22, 82, 0.88);
+  color: #f5d0fe;
+}
+.trick-pill.active {
+  border-color: #2dd4bf;
+  background: linear-gradient(135deg, rgba(192, 38, 211, 0.92), rgba(45, 212, 191, 0.88));
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(232, 121, 249, 0.55);
+}
+.trick-pill.active kbd {
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+}
+@media (max-width: 720px) {
+  .trick-bar {
+    top: 10px;
+    right: 8px;
+    max-width: calc(100% - 145px);
+    gap: 4px;
+    padding: 4px;
+  }
+  .trick-pill {
+    padding: 4px 7px;
+    font-size: 10.5px;
+  }
+  .trick-pill kbd {
+    display: none;
+  }
 }
