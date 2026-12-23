@@ -94,7 +94,7 @@ async function api(path, req, res, ai) {
   }
 }
 
-if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = process.env.PORT !== undefined ? Number(process.env.PORT) : 4797;
   const server = serve(port);
   server.on('listening', () =>
