@@ -1,5 +1,5 @@
 import { initialWorld } from './landscape.js';
-const flyerFormationKeys = ['center', 'weave', 'left', 'right'];
+const flyerFormationKeys = ['v', 'circle', 'line', 'echelon', 'swarm', 'weave', 'center', 'left', 'right'];
 const flyerTrailKeys = ['auto', 'stardust', 'rainbow', 'fire', 'neon', 'none'];
 export const patches = {
   fm_rhodes: ['Rhodes', 'harmony', 4],
@@ -121,7 +121,7 @@ export function resolveFlyer(song) {
     prompt: prompts[0] || '',
     prompts,
     scale: Number.isFinite(f.scale) ? f.scale : 1,
-    formation: flyerFormationKeys.includes(f.formation) ? f.formation : 'center',
+    formation: flyerFormationKeys.includes(f.formation) ? (f.formation === 'center' ? 'v' : f.formation) : 'v',
     trail: flyerTrailKeys.includes(f.trail) ? f.trail : 'auto',
   };
 }

@@ -318,6 +318,139 @@ function buildUnicorn(spec) {
   };
 }
 
+function buildKid(spec) {
+  const root = new T.Group();
+  const suitMat = mat(spec.primary, { emissive: spec.primary, emissiveIntensity: spec.neon ? 0.42 : 0.16, roughness: 0.32 });
+  const bootMat = mat(spec.secondary, { emissive: spec.secondary, emissiveIntensity: 0.18, roughness: 0.34 });
+  const accentMat = mat(spec.accent, { emissive: spec.accent, emissiveIntensity: 0.78, roughness: 0.2, metalness: 0.55 });
+  const skinMat = mat('#f7cfb0', { roughness: 0.44 });
+  const cheekMat = mat('#ff9bb3', { roughness: 0.5, transparent: true, opacity: 0.72 });
+  const hairMat = mat(spec.hairColor || '#6b4226', { roughness: 0.48 });
+
+  const body = new T.Group();
+  root.add(body);
+
+  // Cute child-proportioned flying torso & flared tunic/shirt
+  const torso = new T.Mesh(new T.CapsuleGeometry(0.32, 0.54, 10, 18), suitMat);
+  torso.rotation.x = Math.PI / 2;
+  torso.scale.set(1.05, 0.85, 1.0);
+  body.add(torso);
+
+  // Gleaming golden star emblem on chest/back
+  const star = new T.Mesh(new T.OctahedronGeometry(0.16, 0), accentMat);
+  star.scale.set(1.15, 0.3, 1.15);
+  star.position.set(0, -0.24, -0.06);
+  body.add(star);
+
+  // Expressive child head (proportionally larger & warmer than adult hero!)
+  const headSize = spec.isToddler ? 0.35 : 0.32;
+  const headGroup = new T.Group();
+  headGroup.position.set(0, 0.14, -0.68);
+  const head = new T.Mesh(new T.SphereGeometry(headSize, 20, 16), skinMat);
+  headGroup.add(head);
+
+  // Glossy bright eyes + rosy cheeks + happy smile
+  for (const s of [-1, 1]) {
+    const eye = makeEye(spec.hairColor === '#f4d36a' ? '#3b82f6' : '#4a2e1b', { size: 0.056 });
+    eye.position.set(s * headSize * 0.36, 0.03, -headSize * 0.88);
+    const cheek = new T.Mesh(new T.SphereGeometry(0.055, 10, 8), cheekMat);
+    cheek.scale.set(1.2, 0.75, 0.45);
+    cheek.position.set(s * headSize * 0.54, -0.06, -headSize * 0.74);
+    headGroup.add(eye, cheek);
+  }
+
+  // Sculpted wind-swept hair (long, medium, or short locks fluttering in flight)
+  const crown = new T.Mesh(new T.SphereGeometry(headSize * 1.06, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+  crown.position.set(0, 0.04, 0.03);
+  crown.rotation.x = 0.25;
+  headGroup.add(crown);
+
+  // Swept bangs across forehead
+  for (let i = -2; i <= 2; i++) {
+    const bang = new T.Mesh(new T.CapsuleGeometry(0.055, spec.hairLength === 'long' ? 0.18 : 0.12, 6, 10), hairMat);
+    bang.position.set(i * 0.09, headSize * 0.46, -headSize * 0.74);
+    bang.rotation.z = i * -0.18 + 0.12;
+    bang.rotation.x = 0.4;
+    headGroup.add(bang);
+  }
+
+  // Flowing side & back hair locks fluttering in the flight breeze
+  const hairStrands = [];
+  const strandLen = spec.hairLength === 'long' ? 0.58 : spec.hairLength === 'short' ? 0.22 : 0.48;
+  for (let i = -3; i <= 3; i++) {
+    const pivot = new T.Group();
+    const angle = i * 0.34;
+    pivot.position.set(Math.sin(angle) * headSize * 0.86, 0.04 + (3 - Math.abs(i)) * 0.04, Math.cos(angle) * headSize * 0.74);
+    const lock = new T.Mesh(new T.CapsuleGeometry(0.068, strandLen, 6, 10), hairMat);
+    lock.rotation.x = Math.PI / 2 - 0.12;
+    lock.position.set(0, -0.04, strandLen * 0.52);
+    pivot.add(lock);
+    headGroup.add(pivot);
+    hairStrands.push({ pivot, i });
+  }
+  body.add(headGroup);
+
+  // Joyful outstretched flying arms (airplane/superhero arms!)
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const pivot = new T.Group();
+    pivot.position.set(s * 0.34, 0.04, -0.22);
+    const arm = new T.Mesh(new T.CapsuleGeometry(0.078, 0.54, 6, 12), suitMat);
+    arm.rotation.z = s * -1.1;
+    arm.rotation.y = s * 0.45;
+    arm.position.set(s * 0.26, 0.02, -0.2);
+    const hand = new T.Mesh(new T.SphereGeometry(0.088, 10, 10), skinMat);
+    hand.position.set(s * 0.52, 0.05, -0.4);
+    pivot.add(arm, hand);
+    body.add(pivot);
+    arms.push({ pivot, s });
+  }
+
+  // Cute kicking flying legs + boots
+  const legs = [];
+  for (const [sx, phase] of [
+    [-0.14, 0],
+    [0.14, Math.PI],
+  ]) {
+    const legGroup = new T.Group();
+    legGroup.position.set(sx, -0.02, 0.42);
+    const thigh = new T.Mesh(new T.CapsuleGeometry(0.095, 0.38, 6, 12), suitMat);
+    thigh.rotation.x = Math.PI / 2;
+    thigh.position.set(0, 0, 0.22);
+    const boot = new T.Mesh(new T.CapsuleGeometry(0.092, 0.32, 6, 12), bootMat);
+    boot.rotation.x = Math.PI / 2;
+    boot.position.set(0, -0.02, 0.58);
+    legGroup.add(thigh, boot);
+    body.add(legGroup);
+    legs.push({ legGroup, phase });
+  }
+
+  const cape = spec.hasCape ? addClothCape(body, spec.secondary, 0.95, 2.2, 0.22, -0.25) : null;
+  const wings = spec.hasWings
+    ? [
+        addSculptedWing(body, -1, mat('#ffffff', { emissive: spec.accent, emissiveIntensity: 0.3 }), accentMat, 2.1, 0.85),
+        addSculptedWing(body, 1, mat('#ffffff', { emissive: spec.accent, emissiveIntensity: 0.3 }), accentMat, 2.1, 0.85),
+      ]
+    : [];
+
+  return {
+    root,
+    animate(t, energy) {
+      cape?.animate(t, energy);
+      for (const { pivot, s } of arms) pivot.rotation.z = s * Math.sin(t * 3.8) * 0.1;
+      for (const { legGroup, phase } of legs) legGroup.rotation.x = Math.sin(t * 4.8 + phase) * 0.12;
+      for (const { pivot, i } of hairStrands) {
+        pivot.rotation.y = Math.sin(t * (7.5 + energy * 3) - i * 0.55) * 0.18;
+        pivot.rotation.x = Math.cos(t * 6.5 - i * 0.4) * 0.1;
+      }
+      for (const w of wings) {
+        w.root.rotation.z = w.side * (0.2 + Math.sin(t * 5.6) * 0.54);
+        w.outerPivot.rotation.z = w.side * Math.sin(t * 5.6 - 0.5) * 0.38;
+      }
+    },
+  };
+}
+
 function buildHero(spec) {
   const root = new T.Group();
   const suitMat = mat(spec.primary, { emissive: spec.primary, emissiveIntensity: spec.neon ? 0.42 : 0.14, roughness: 0.28, metalness: 0.26 });
@@ -1108,6 +1241,7 @@ export class FlyerActor {
     if (!list.length) return;
 
     const builders = {
+      kid: buildKid,
       unicorn: buildUnicorn,
       hero: buildHero,
       cat: buildCat,
@@ -1166,13 +1300,46 @@ export class FlyerActor {
     return this.trailStep++ % 2 === 0 ? spec.accent : '#ffffff';
   }
 
-  slotOffset(i, count, elapsed) {
+  slotOffset(i, count, elapsed, form) {
     if (count === 1) return { dx: 0, dy: 0, dz: 0 };
+    if (form === 'circle') {
+      const r = Math.max(5.5, count * 1.45);
+      const a = (i / count) * Math.PI * 2 + elapsed * 0.55;
+      return {
+        dx: Math.cos(a) * r,
+        dy: Math.sin(a * 2) * 1.6,
+        dz: Math.sin(a) * r * 0.65,
+      };
+    }
+    if (form === 'line') {
+      const mid = (count - 1) / 2;
+      return {
+        dx: (i - mid) * 4.2,
+        dy: Math.sin(elapsed * 1.4 + i * 0.8) * 0.9,
+        dz: Math.abs(i - mid) * 0.4,
+      };
+    }
+    if (form === 'echelon') {
+      const mid = (count - 1) / 2;
+      return {
+        dx: (i - mid) * 3.6,
+        dy: (i - mid) * 0.85 + Math.sin(elapsed * 1.3 + i) * 0.4,
+        dz: (i - mid) * 3.4,
+      };
+    }
+    if (form === 'swarm') {
+      const spreadX = Math.min(13, 4.5 + count * 0.95);
+      return {
+        dx: Math.sin(elapsed * (0.72 + (i % 3) * 0.14) + i * 1.9) * spreadX,
+        dy: Math.cos(elapsed * (0.95 + (i % 4) * 0.12) + i * 2.3) * 3.6,
+        dz: Math.sin(elapsed * 0.58 + i * 1.4) * 7.5,
+      };
+    }
     if (count === 2) {
       const side = i === 0 ? -1 : 1;
       return { dx: side * 3.8, dy: side * 0.45, dz: i * 1.8 };
     }
-    // Classic 3D V-formation / tiered sky squadron
+    // Classic 3D V-formation / tiered sky squadron (v, center, weave, left, right)
     if (i === 0) return { dx: 0, dy: 0.4, dz: -2.2 };
     const row = Math.ceil(i / 2);
     const side = i % 2 === 1 ? -1 : 1;
@@ -1186,7 +1353,7 @@ export class FlyerActor {
     if (!this.members.length) return;
     this.pulseBoost = Math.max(0, this.pulseBoost - dt * 2.2);
     const energy = playing ? Math.min(1, (metrics?.rms || 0) * 3.2 + this.pulseBoost * 0.5) : 0.12;
-    const form = this.config.formation || 'center';
+    const form = this.config.formation || 'v';
     const baseLead = 16 + Math.min(6, (this.members.length - 1) * 0.7);
     const camY = p.height + Math.sin(distance * 0.025) * 1.65 + Math.sin(distance * 0.009) * 1.4;
 
@@ -1200,7 +1367,7 @@ export class FlyerActor {
       sumZ = 0;
 
     for (const m of this.members) {
-      const slot = this.slotOffset(m.index, this.members.length, elapsed);
+      const slot = this.slotOffset(m.index, this.members.length, elapsed, form);
       const s = distance + baseLead + slot.dz;
       const x = land.path(s) + formDx + slot.dx;
       const aheadX = land.path(s + 5) + formDx + slot.dx;

@@ -254,15 +254,30 @@ test('flyer prompt parser and song.flyer validation support presets and custom d
   assert.equal(dog.hasCape, true);
   assert.equal(dog.primary, '#f4f7ff');
 
+  const girl = describeFlyer('Adventure girl with medium brown hair');
+  assert.equal(girl.kind, 'kid');
+  assert.equal(girl.hairColor, '#6b4226');
+  assert.equal(girl.isToddler, false);
+
+  const boy = describeFlyer('Little boy with longer blonde hair');
+  assert.equal(boy.kind, 'kid');
+  assert.equal(boy.hairColor, '#f4d36a');
+  assert.equal(boy.hairLength, 'long');
+  assert.equal(boy.isToddler, true);
+
   const s = fixture();
   s.flyer = {
     prompt: 'White winged unicorn',
     prompts: ['White winged unicorn', 'Orange tabby flying cat', 'Golden flying dog'],
     scale: 1.2,
-    formation: 'weave',
+    formation: 'circle',
     trail: 'rainbow',
   };
   validate(s);
+  for (const form of ['v', 'circle', 'line', 'echelon', 'swarm', 'weave', 'left', 'right']) {
+    s.flyer.formation = form;
+    validate(s);
+  }
   s.flyer.scale = 9;
   assert.throws(() => validate(s));
 });

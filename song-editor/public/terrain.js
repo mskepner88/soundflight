@@ -131,9 +131,18 @@ export function terrain(p, land) {
     emissiveIntensity: p.time === 'night' ? 0.82 : 0.38,
   });
   const stone = new T.IcosahedronGeometry(1, 0);
+  const puff = p.cloudPalace ? new T.IcosahedronGeometry(1, 2) : null;
+  const rainbowBands = p.cloudPalace
+    ? [0xff5978, 0xff9f43, 0xffe66d, 0x55efc4, 0x54a0ff, 0xb983ff].map((hex, i) => ({
+        geo: new T.TorusGeometry(34 + i * 1.35, 0.72, 10, 48, Math.PI),
+        mat: new T.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.76, fog: false }),
+      }))
+    : [];
   const boulder = p.canyon ? new T.IcosahedronGeometry(1, 1) : null,
     cliff = p.canyon ? cliffMaterial(p) : null;
-  const soil = new T.Color(p.winter ? 0xe5ecfa : p.desert ? 0xc48751 : p.autumn ? 0xb99349 : 0x6a803e);
+  const soil = new T.Color(
+    p.cloudPalace ? 0xfff5fb : p.winter ? 0xe5ecfa : p.desert ? 0xc48751 : p.autumn ? 0xb99349 : 0x6a803e,
+  );
   const rock = new T.Color(p.desert ? 0xad5b3f : 0x666779),
     ice = new T.Color(0xf4f5ff);
   const beach = new T.Color(p.winter ? 0xffffff : 0xb99c73);
@@ -166,6 +175,14 @@ export function terrain(p, land) {
         vertices.push(x, y, -s);
         const detail = noise(x * 0.34, s * 0.34);
         color.copy(soil);
+        if (p.cloudPalace) {
+          color.lerp(ice, 0.55 + detail * 0.4);
+          if (noise(x * 0.04, s * 0.04) > 0.55) color.lerp(new T.Color(0xffd6f0), 0.35);
+          colors.push(...color.toArray());
+          const i = vertices.length / 3 - 1;
+          if (row > -extra && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
+          continue;
+        }
         if (p.river && y < 1.6) color.lerp(beach, Math.max(0, Math.min(1, 1 - y * 0.63)));
         const edge = Math.abs(dx) - width(s);
         if (p.farm && edge > 5 && edge < 132) {
@@ -210,6 +227,88 @@ export function terrain(p, land) {
     const lamp = (...a) => put(cube, glow, ...a);
     const groundMesh = surface(index);
     group.add(groundMesh);
+    if (p.cloudPalace) {
+      // Billowing sunlit cloud banks floating along both sides and underneath the sky road
+      for (let i = 0; i < 65; i++) {
+        const s = start + span * rand();
+        const side = rand() < 0.5 ? -1 : 1;
+        const dist = 14 + Math.pow(rand(), 1.35) * 165;
+        const x = path(s) + side * dist;
+        const y = 1 + rand() * 24;
+        const r = 4 + rand() * 11;
+        const tint = rand() < 0.55 ? 0xffffff : rand() < 0.7 ? 0xffe8f6 : 0xebe4ff;
+        put(puff, solid, x, y, s, r * 1.65, r * 0.72, r * 1.35, tint, rand() * 6);
+        put(puff, solid, x + r * 0.7, y + r * 0.25, s + r * 0.2, r * 1.1, r * 0.65, r * 1.0, 0xffffff, rand() * 6);
+      }
+
+      // Giant glowing 6-band rainbow arch spanning overhead so flyers soar right through it!
+      if (index % 2 === 0 || index === 1) {
+        const s = start + span * 0.55;
+        const arch = new T.Group();
+        arch.position.set(path(s), 2, -s);
+        arch.rotation.y = -Math.atan((path(s + 6) - path(s - 6)) / 12);
+        for (const band of rainbowBands) arch.add(new T.Mesh(band.geo, band.mat));
+        group.add(arch);
+      }
+
+      // Floating Unicorn Crystal Castles on cloud islands flanking the sky path!
+      for (const side of [-1, 1]) {
+        if (rand() > 0.72 && index !== 0 && index !== 1) continue;
+        const s = start + 24 + rand() * 54;
+        const dist = 34 + rand() * 52;
+        const cx = path(s) + side * dist;
+        const cy = 9 + rand() * 14;
+        const scale = 0.85 + rand() * 0.7;
+
+        // Fluffy cloud island foundation
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2;
+          put(puff, solid, cx + Math.cos(a) * 10 * scale, cy - 2.5 * scale, s + Math.sin(a) * 10 * scale, 11 * scale, 5.2 * scale, 10 * scale, 0xffffff, a);
+        }
+        put(puff, solid, cx, cy - 3.5 * scale, s, 15 * scale, 6.2 * scale, 14 * scale, 0xffedf8);
+
+        // Pearlescent castle keep & courtyard walls
+        const wallTint = rand() < 0.5 ? 0xf8f4ff : 0xfff5fc;
+        const roofTint = rand() < 0.34 ? 0xf472b6 : rand() < 0.67 ? 0xa78bfa : 0x38bdf8;
+        box(cx, cy + 5.5 * scale, s, 14 * scale, 11 * scale, 14 * scale, wallTint);
+        box(cx, cy + 12.5 * scale, s, 9 * scale, 8 * scale, 9 * scale, 0xffffff);
+
+        // Tall central Unicorn Crystal Spire + golden glowing star finial
+        put(cylinder, solid, cx, cy + 21 * scale, s, 4.4 * scale, 14 * scale, 4.4 * scale, 0xffffff);
+        put(crown, solid, cx, cy + 32 * scale, s, 5.8 * scale, 9.5 * scale, 5.8 * scale, roofTint);
+        lamp(cx, cy + 37.5 * scale, s, 1.3 * scale, 1.3 * scale, 1.3 * scale, 0xffe66d);
+
+        // 4 corner fairy-tale towers with pastel pointed roofs & glowing crystal windows
+        for (const [ox, oz] of [
+          [-7.5, -7.5],
+          [7.5, -7.5],
+          [-7.5, 7.5],
+          [7.5, 7.5],
+        ]) {
+          const tx = cx + ox * scale;
+          const tz = s + oz * scale;
+          put(cylinder, solid, tx, cy + 9.5 * scale, tz, 3.6 * scale, 17 * scale, 3.6 * scale, wallTint);
+          put(crown, solid, tx, cy + 21 * scale, tz, 4.8 * scale, 7.2 * scale, 4.8 * scale, roofTint);
+          lamp(tx, cy + 25.2 * scale, tz, 0.85 * scale, 0.85 * scale, 0.85 * scale, 0xfff29c);
+          lamp(tx, cy + 11 * scale, tz - 1.9 * scale, 1.0 * scale, 2.2 * scale, 0.35 * scale, 0xffe680);
+        }
+
+        // Sparkling floating stardust motes around each sky castle
+        for (let m = 0; m < 8; m++) {
+          const a = rand() * Math.PI * 2;
+          const r = (12 + rand() * 14) * scale;
+          lamp(
+            cx + Math.cos(a) * r,
+            cy + (6 + rand() * 28) * scale,
+            s + Math.sin(a) * r,
+            0.7,
+            0.7,
+            0.7,
+            m % 2 === 0 ? 0xffe66d : 0xff9de2,
+          );
+        }
+      }
+    }
     if (p.river && !p.city) {
       for (let i = 0; i < 130; i++) {
         const s = start + span * rand(),
@@ -359,8 +458,12 @@ export function terrain(p, land) {
   return {
     build,
     dispose() {
-      for (const obj of [cube, pine, farPine, stone, boulder, cliff, cylinder, crown, terrainMat, solid, glow, tower, facade])
+      for (const obj of [cube, pine, farPine, stone, puff, boulder, cliff, cylinder, crown, terrainMat, solid, glow, tower, facade])
         obj?.dispose();
+      for (const b of rainbowBands) {
+        b.geo.dispose();
+        b.mat.dispose();
+      }
     },
   };
 }

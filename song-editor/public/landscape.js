@@ -6,6 +6,7 @@ export const presets = [
   ['City', 'A dense city of tall towers at night'],
   ['Canyon', 'Fast flight through a winding mountain canyon with a narrow river at sunset'],
   ['Farm', 'Farm fields and red barns below the mountains at dawn'],
+  ['Cloud Palace', 'Magical flight through glowing clouds, giant rainbows, and a floating unicorn crystal castle in the sky'],
 ];
 export function describe(text) {
   const t = text.toLowerCase().trim();
@@ -18,40 +19,50 @@ export function describe(text) {
   const farm = /farm|barn|fields?|crops?|wheat|pasture|rural|countryside|meadow/.test(t);
   // Red rock by default. Green, snowy or granite canyons use gray stone.
   const canyon = !city && !farm && /canyon|gorge|ravine|chasm/.test(t);
+  const cloudPalace =
+    !city &&
+    !farm &&
+    !canyon &&
+    /\b(clouds?|rainbows?|castles?|palaces?|magical|unicorn|fairy|sky kingdom|dreamland|heaven)\b/.test(t);
   const gray = /forest|pine|wood|tree|jungle|snow|winter|frozen|alpine|granite|gr[ae]y/.test(t);
-  const desert = /desert|dunes?|sand|arid|mars/.test(t) || (/canyon|ravine/.test(t) && !(canyon && gray));
-  const mountains = canyon || /mountain|alpine|alps|peak|rocky|\bridge|cliff|canyon|valley/.test(t);
-  const forest = /forest|pine|wood|tree|jungle|rainforest/.test(t);
-  const water = /river|water|ocean|lake|canal|sea\b|coast|fjord|bay/.test(t);
-  const fallback = !(city || farm || desert || forest || water || mountains || /hill/.test(t));
+  const desert = !cloudPalace && (/desert|dunes?|sand|arid|mars/.test(t) || (/canyon|ravine/.test(t) && !(canyon && gray)));
+  const mountains = !cloudPalace && (canyon || /mountain|alpine|alps|peak|rocky|\bridge|cliff|canyon|valley/.test(t));
+  const forest = !cloudPalace && /forest|pine|wood|tree|jungle|rainforest/.test(t);
+  const water = !cloudPalace && /river|water|ocean|lake|canal|sea\b|coast|fjord|bay/.test(t);
+  const fallback = !(city || farm || desert || forest || water || mountains || cloudPalace || /hill/.test(t));
   const time = /night|moon|stars?|neon|midnight|dark|cyberpunk/.test(t)
     ? 'night'
     : /sunset|dusk|golden|evening|twilight/.test(t)
       ? 'sunset'
       : /dawn|sunrise|morning/.test(t)
         ? 'dawn'
-        : 'day';
-  const snow = /snow|arctic|winter|\bice\b|frozen/.test(t);
-  const channel = /dry|no (water|river)/.test(t)
-    ? 0
-    : /ocean|lake|sea\b|coast|fjord|bay/.test(t)
-      ? 55
-      : water
-        ? /wide|broad/.test(t)
-          ? 34
-          : /narrow|stream/.test(t)
-            ? 9
-            : 18
-        : 0;
+        : cloudPalace
+          ? 'magic'
+          : 'day';
+  const snow = !cloudPalace && /snow|arctic|winter|\bice\b|frozen/.test(t);
+  const channel =
+    cloudPalace || /dry|no (water|river)/.test(t)
+      ? 0
+      : /ocean|lake|sea\b|coast|fjord|bay/.test(t)
+        ? 55
+        : water
+          ? /wide|broad/.test(t)
+            ? 34
+            : /narrow|stream/.test(t)
+              ? 9
+              : 18
+          : 0;
   // Leave room for the walls beside even a wide river.
   const river = canyon ? Math.min(channel, channel > 18 ? 20 : 11) : channel;
   const density = /sparse|few|scattered/.test(t) ? 0.4 : /dense|thick|packed|lush/.test(t) ? 1.6 : 1;
-  const trees = /treeless|no trees/.test(t)
-    ? 0
-    : density * (forest ? 1 : desert ? 0 : city ? 0.035 : farm ? 0.08 : 0.6);
-  const height = /\blow\b|skim|close to/.test(t) ? 8 : /high|above|aerial/.test(t) ? 45 : city ? 23 : 15;
+  const trees =
+    cloudPalace || /treeless|no trees/.test(t)
+      ? 0
+      : density * (forest ? 1 : desert ? 0 : city ? 0.035 : farm ? 0.08 : 0.6);
+  const height = /\blow\b|skim|close to/.test(t) ? 8 : /high|above|aerial/.test(t) ? 45 : city ? 23 : cloudPalace ? 20 : 15;
   const fog = /fog|mist|haze|rain|storm/.test(t);
   const labels = [
+    cloudPalace && 'Cloud Palace',
     /hill/.test(t) && 'Hills',
     city && 'City',
     farm && 'Farmland',
@@ -71,6 +82,7 @@ export function describe(text) {
     farm,
     desert,
     canyon,
+    cloudPalace,
     mountains,
     forest,
     trees,
@@ -162,6 +174,9 @@ export function landscape(p) {
     return floor + h * wall(d - back) + rough + Math.min(rim, 200) * 0.3 * noise(x / 90, s / 90);
   }
   function ground(x, s) {
+    if (p.cloudPalace) {
+      return -2 + 5.2 * noise(x * 0.022, s * 0.022) + 2.4 * noise(x * 0.07, s * 0.07);
+    }
     if (p.canyon) return gorge(x, s);
     const edge = Math.abs(x - path(s)) - width(s);
     if (!p.river && p.city && edge < 7) return 1.15 * Math.max(0, (edge - 5.85) / 1.15);

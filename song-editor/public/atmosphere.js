@@ -6,6 +6,7 @@ const palettes = {
   sunset: ['#435687', '#ffb281', '#fff3bf', '#ffbb7a', '#b7b8e3', '#b0796c', '#efae90'],
   dawn: ['#5374bb', '#ffc3ab', '#fff9e0', '#ffc6b4', '#dedfff', '#b7a29d', '#f1bcb0'],
   day: ['#2369af', '#d7f1ff', '#fffcee', '#fff2db', '#e2f2ff', '#c7b698', '#c4dbed'],
+  magic: ['#564cc4', '#ffc2e8', '#fff6c8', '#ffe7bd', '#edd8ff', '#ffd9f2', '#f7ddff'],
   night: ['#070e26', '#38487a', '#e7f6ff', '#799bf2', '#7681b3', '#463b64', '#27325b'],
 };
 

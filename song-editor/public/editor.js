@@ -28,6 +28,7 @@ import { Transport, output, safeName } from './engine.js';
 import { view, $, btn, tone, waveform } from './view.js';
 import { hues } from './flight.js';
 import { presets } from './landscape.js';
+import { talk } from './talk.js';
 import { flyerPresets, flyerFormations, flyerTrails } from './flyer-spec.js';
 import { timeline } from './timeline.js';
 import { piano } from './roll.js';
@@ -481,6 +482,45 @@ for (const b of document.querySelectorAll('[data-export]'))
     });
   };
 $('help').onclick = () => $('guide').showModal();
+talk({
+  song: () => song,
+  pause,
+  preview: (text) => sky.change(text || song.world),
+  command(name) {
+    if (name === 'play' || name === 'pause') {
+      if (player.playing !== (name === 'play')) toggle();
+      return true;
+    }
+    if ($(name).disabled) return false;
+    $(name).click();
+    return true;
+  },
+  change(fn, mix) {
+    let result = [];
+    const before = JSON.stringify(song);
+    const trial = structuredClone(song);
+    if (!fn(trial)?.length && JSON.stringify(trial) === before) return result;
+    change(() => (result = fn(song) || []), { mix, center: true });
+    si = Math.min(si, song.sections.length - 1);
+    ti = Math.min(ti, song.tracks.length - 1);
+    render(true);
+    return result;
+  },
+  replace(next) {
+    change(
+      () => {
+        if (!next.flyer && song.flyer) next.flyer = structuredClone(song.flyer);
+        validate(next);
+        song = next;
+        assets = new Map();
+        si = ti = 0;
+        ni = -1;
+      },
+      { center: true },
+    );
+    if (song === next) seek(0);
+  },
+});
 $('title').onchange = (e) => change(() => (song.title = e.target.value.trim() || song.title));
 $('bpm').onchange = (e) => change(() => (song.bpm = clamp(Math.round(+e.target.value), 40, 220)));
 $('speed').onchange = (e) => change(() => (song.speed = +e.target.value), { mix: true });

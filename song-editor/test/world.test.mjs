@@ -17,6 +17,7 @@ test('quick worlds have distinct, recognized scenery', () => {
   assert.ok(kinds.City.city && kinds.City.time === 'night');
   assert.ok(kinds.Canyon.canyon && kinds.Canyon.river && kinds.Canyon.time === 'sunset');
   assert.ok(kinds.Farm.farm && !kinds.Farm.canyon && kinds.Farm.time === 'dawn');
+  assert.ok(kinds['Cloud Palace'].cloudPalace && kinds['Cloud Palace'].time === 'magic');
 });
 
 test('canyons choose stone by description and leave cities and valleys alone', () => {

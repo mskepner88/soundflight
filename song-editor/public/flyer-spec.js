@@ -1,6 +1,8 @@
 // Pure prompt parser and preset catalog for Soundflight flying characters.
 export const flyerPresets = [
   ['None', ''],
+  ['Sky Girl', 'Adventure girl with medium brown hair flying in a purple cape'],
+  ['Sky Boy', 'Little adventure boy with longer blonde hair flying in a blue star suit and red cape'],
   ['Unicorn', 'White winged unicorn with rainbow mane and stardust trail'],
   ['Caped Hero', 'Caped superhero in royal blue suit with flowing crimson cape and gold emblem'],
   ['Flying Cat', 'Orange tabby flying cat with flowing crimson cape and stardust trail'],
@@ -14,10 +16,14 @@ export const flyerPresets = [
 ];
 
 export const flyerFormations = [
-  ['center', 'Ahead center'],
-  ['weave', 'Weaving'],
-  ['left', 'Left wingman'],
-  ['right', 'Right wingman'],
+  ['v', 'V-Formation'],
+  ['circle', 'Sky Ring (Circle)'],
+  ['line', 'Line Abreast'],
+  ['echelon', 'Diagonal Echelon'],
+  ['swarm', 'Playful Swarm'],
+  ['weave', 'Weaving V'],
+  ['left', 'Left Wing'],
+  ['right', 'Right Wing'],
 ];
 
 export const flyerTrails = [
@@ -68,7 +74,8 @@ export function describeFlyer(raw = '') {
   const s = text.toLowerCase();
 
   let kind = 'hero';
-  if (/\b(cat|kitty|kitten|feline|tabby|nyan|panther|cheetah|leopard|lion|tiger|lynx)\b/.test(s)) kind = 'cat';
+  if (/\b(kid|child|girl|boy|toddler|princess|prince|explorer)\b/.test(s)) kind = 'kid';
+  else if (/\b(cat|kitty|kitten|feline|tabby|nyan|panther|cheetah|leopard|lion|tiger|lynx)\b/.test(s)) kind = 'cat';
   else if (/\b(dog|puppy|pup|doggy|canine|hound|corgi|husky|retriever|beagle|labrador|poodle|bulldog|krypto|wolf|fox|shiba)\b/.test(s))
     kind = 'dog';
   else if (/\b(unicorn|pegasus|alicorn|horse|pony|stallion|reindeer|deer|pegacorn)\b/.test(s)) kind = 'unicorn';
@@ -94,6 +101,7 @@ export function describeFlyer(raw = '') {
   const ice = /\b(ice|frost|frozen|snow|glacier|crystal)\b/.test(s);
 
   const defaults = {
+    kid: { primary: '#a855f7', secondary: '#f472b6', accent: '#fde047', trail: 'stardust' },
     unicorn: { primary: '#f4f7ff', secondary: '#fbbf24', accent: '#f472b6', trail: 'rainbow' },
     hero: { primary: '#2563eb', secondary: '#dc2626', accent: '#fbbf24', trail: 'stardust' },
     cat: { primary: '#f59e0b', secondary: '#dc2626', accent: '#fde68a', trail: 'stardust' },
@@ -138,6 +146,23 @@ export function describeFlyer(raw = '') {
       secondary = '#a7f3d0';
       accent = '#fde047';
     }
+  }
+  let hairColor = '#6b4226';
+  let hairLength = 'medium';
+  let isToddler = false;
+  if (kind === 'kid') {
+    if (/\bboy\b/.test(s) && !cols.length) {
+      primary = '#38bdf8';
+      secondary = '#e63946';
+      accent = '#fbbf24';
+    }
+    if (/\b(blonde|blond|golden hair|yellow hair)\b/.test(s)) hairColor = '#f4d36a';
+    else if (/\b(brown hair|brunette|chestnut)\b/.test(s)) hairColor = '#6b4226';
+    else if (/\b(black hair|dark hair)\b/.test(s)) hairColor = '#1b1d26';
+    else if (/\b(red hair|ginger)\b/.test(s)) hairColor = '#c2410c';
+    if (/\b(long|longer)\b/.test(s)) hairLength = 'long';
+    else if (/\bshort\b/.test(s)) hairLength = 'short';
+    if (/\b(3 year|three year|toddler|little boy|small 3|small boy|little girl)\b/.test(s)) isToddler = true;
   }
   if (kind === 'cat' && !cols.length) {
     if (/\b(panther|black|tuxedo)\b/.test(s)) {
@@ -184,7 +209,7 @@ export function describeFlyer(raw = '') {
     (kind === 'unicorn' && !/\b(wingless|no wings)\b/.test(s)) ||
     /\b(wing|winged|wings|pegasus|alicorn|angel|fairy|valkyrie)\b/.test(s);
   const hasCape =
-    ((kind === 'hero' || kind === 'cat' || kind === 'dog') &&
+    ((kind === 'hero' || kind === 'kid' || kind === 'cat' || kind === 'dog') &&
       !/\b(no cape|capeless|iron ?man|astronaut|spaceman|surfer|fairy|angel|robot|mech)\b/.test(s)) ||
     /\b(cape|caped)\b/.test(s);
   const hasHorn =
@@ -198,9 +223,9 @@ export function describeFlyer(raw = '') {
   const isCar = /\b(car|delorean|truck|cybertruck)\b/.test(s);
   const isRocket = /\b(rocket|missile|shuttle)\b/.test(s);
 
-  let scale = 1;
+  let scale = kind === 'kid' ? (isToddler ? 0.78 : 0.94) : 1;
   if (/\b(giant|huge|massive|colossal|big)\b/.test(s)) scale = 1.45;
-  else if (/\b(tiny|mini|small|little|baby)\b/.test(s)) scale = 0.68;
+  else if (/\b(tiny|mini)\b/.test(s)) scale = 0.65;
 
   let trail = defaults.trail;
   if (/\b(no trail|trail off)\b/.test(s)) trail = 'none';
@@ -229,6 +254,9 @@ export function describeFlyer(raw = '') {
     hasHelmet,
     isCar,
     isRocket,
+    hairColor,
+    hairLength,
+    isToddler,
     scale,
     trail,
   };
