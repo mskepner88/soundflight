@@ -58,7 +58,7 @@ export class Flight {
     this.bloom = new BloomPipeline(renderer);
     this.flashLevel = 0;
     this.stardust = this.initStardust();
-    this.cam = { yaw: 0, pitch: 0, dist: 1, tYaw: 0, tPitch: 0, tDist: 1, autoPan: false, panPhase: 0, dragging: false };
+    this.cam = { yaw: 0, pitch: 0, dist: 1, tYaw: 0, tPitch: 0, tDist: 1, autoPan: true, panPhase: 0, dragging: false };
     this.loadSections();
   }
   initStardust() {
