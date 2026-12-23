@@ -6,13 +6,43 @@ import { build, revise, outline, useBeat } from './arrange.js';
 import { readBeat, scaleBeat } from './tap.js';
 import { record } from './listen.js';
 
-const hint = 'Press Talk and describe a place and a song, then keep talking to change it.';
+const hint = 'Press Talk and describe a world, song, flyers, visuals, or camera change.';
 const commands = [
   ['undo', /^(please )?(undo|go back|take (that|it) back)( (that|it|the last (one|change)))?( please)?$/],
   ['redo', /^(please )?(redo|put (that|it) back)( (that|it))?( please)?$/],
   ['play', /^(please )?(play|start)( (it|that|the song|the music|this))?( please)?$/],
-  ['pause', /^(please )?(stop|pause)( (it|that|the song|the music|playing))?( please)?$/],
+  ['pause', /^(please )?(pause)( (it|that|the song|the music|playing))?( please)?$/],
+  ['stop', /^(please )?(stop)( (it|that|the song|the music|playing))?( please)?$/],
+  ['expand', /^(please )?(expand|full ?screen|maximize)( (the )?(flight|view|sky|world))?( please)?$/],
+  ['show-editor', /^(please )?(show|open|back to)( the)? editor|exit full ?screen$/],
+  ['split', /^(please )?(split|side by side)( view| layout)?$/],
+  ['stacked', /^(please )?(stack|stacked)( view| layout)?$/],
+  ['auto-pan-on', /^(please )?(turn on |start )?(auto ?pan|orbit|spin around|360( view)?)( on)?$/],
+  ['auto-pan-off', /^(please )?(turn off |stop )(auto ?pan|panning|orbit|orbiting|spinning)$/],
+  ['reset-view', /^(please )?(reset|center)( the)? (view|camera|angle)$/],
+  ['all-flyers', /^(please )?(add |spawn |show )?all flyers$/],
+  ['clear-flyers', /^(please )?(clear|remove)( all)? flyers|no flyers$/],
+  ['record-video', /^(please )?(start )?record(ing)?( a)? video$/],
+  ['stop-recording', /^(please )?stop record(ing)?( video)?$/],
 ];
+const commandReplies = {
+  undo: 'Undone.',
+  redo: 'Put back.',
+  play: 'Playing.',
+  pause: 'Paused.',
+  stop: 'Stopped.',
+  expand: 'Expanded flight.',
+  'show-editor': 'Showing editor.',
+  split: 'Split view.',
+  stacked: 'Stacked view.',
+  'auto-pan-on': 'Auto pan on.',
+  'auto-pan-off': 'Auto pan off.',
+  'reset-view': 'Camera reset.',
+  'all-flyers': 'All flyers active.',
+  'clear-flyers': 'Cleared flyers.',
+  'record-video': 'Recording video…',
+  'stop-recording': 'Stopped video recording.',
+};
 
 export function talk(editor) {
   let mode = 'idle', // idle, opening, listening, reading, planning
@@ -96,7 +126,7 @@ export function talk(editor) {
     if (command) {
       const ok = editor.command(command[0]);
       $('ask').value = '';
-      return say(ok ? { undo: 'Undone.', redo: 'Put back.', play: 'Playing.', pause: 'Paused.' }[command[0]] : 'Nothing to ' + command[0] + '.');
+      return say(ok ? commandReplies[command[0]] || 'Done.' : 'Nothing to change.');
     }
     show('planning');
     say('Thinking…');
@@ -150,18 +180,22 @@ export function talk(editor) {
     if (plan.action === 'new' || (Array.isArray(plan.sections) && plan.sections.length > 1)) {
       const next = build(plan, text, beat);
       editor.replace(next);
+      const viewNotes = plan.view && editor.applyView ? editor.applyView(plan.view) : [];
       beat = null;
       showBeat();
       result =
         next.title + ': ' + next.sections.length + ' sections, ' + time(layout(next).duration).split('.')[0] + ', ' +
-        next.bpm + ' BPM in ' + next.plan.key + '. Press Play to hear it, or say what to change.';
+        next.bpm + ' BPM in ' + next.plan.key + '.' + (viewNotes.length ? ' ' + viewNotes.join('. ') + '.' : '') +
+        ' Press Play to hear it, or say what to change.';
     } else {
-      // A new place or a level change does not need to interrupt the music.
+      // A new place, flyer, visual, mix, or view change does not need to interrupt the music.
       const light = !['bpm', 'key', 'feel', 'edit', 'insert', 'delete', 'beat'].some((k) => plan[k]);
       const done = editor.change((song) => revise(song, plan, text, ids), light);
-      result = done.length
-        ? done.join('. ') + '.'
-        : 'Nothing changed. Name a section or an instrument, such as "add strings to the chorus".';
+      const viewNotes = plan.view && editor.applyView ? editor.applyView(plan.view) : [];
+      const allDone = [...done, ...viewNotes];
+      result = allDone.length
+        ? allDone.join('. ') + '.'
+        : 'Nothing changed. Try naming a world, flyer, instrument, visual, or camera change.';
     }
     const world = editor.song().world;
     if (world !== old && describe(world).fallback) extra.push('I cannot draw that place yet, so this is a general landscape.');

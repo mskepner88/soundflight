@@ -47,6 +47,42 @@
         <button id="help" aria-label="Editor help">?</button>
       </div>
     </header>
+    <section id="talk" aria-label="Talk to create">
+      <button id="mic" class="gold" aria-pressed="false" title="Talk (T)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="11" rx="3" />
+          <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+        </svg>
+        <span id="mic-label">Talk</span>
+      </button>
+      <form id="ask-form">
+        <input
+          id="ask"
+          maxlength="2000"
+          autocomplete="off"
+          aria-label="Describe a world, song, flyers, visuals, or any change"
+          placeholder="Dragon and unicorn over a cloud palace at sunset, huge chorus, rainbow trails"
+        /><button id="send">Create</button>
+      </form>
+      <button id="tap" aria-pressed="false" title="Tap a rhythm with the space bar">Tap a beat</button>
+      <p id="heard" role="status"></p>
+      <span id="beat-chip" hidden
+        ><span id="beat-chip-text"></span><button id="beat-drop" aria-label="Forget this beat">Forget</button></span
+      >
+      <div id="tapper" role="group" aria-label="Tap a beat" hidden>
+        <button id="pad">Tap Space</button>
+        <div class="reading">
+          <span id="beat-info" role="status"></span>
+          <div id="beat-steps" aria-hidden="true"></div>
+        </div>
+        <div class="choices">
+          <button id="beat-half" title="Same taps, half the tempo">Half</button
+          ><button id="beat-double" title="Same taps, twice the tempo">Double</button
+          ><button id="beat-clear">Start over</button><button id="beat-cancel">Cancel</button
+          ><button id="beat-use" class="gold">Use this beat</button>
+        </div>
+      </div>
+    </section>
     <section id="sky" aria-label="Soundflight world">
       <canvas id="scene"></canvas>
       <div class="sky-controls">

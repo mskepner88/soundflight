@@ -1,5 +1,18 @@
 // Applies a spoken plan to a song. Only what was asked for changes; every other note stays.
-import { instrument, section, resizeSection, clamp, fresh } from './song.js';
+import {
+  instrument,
+  section,
+  resizeSection,
+  clamp,
+  fresh,
+  resolveFlyer,
+  resolveVisual,
+  visualShapes,
+  visualLanes,
+  visualHeights,
+  visualReacts,
+} from './song.js';
+import { flyerPresets, flyerFormations, flyerTrails } from './flyer-spec.js';
 import { describe } from './landscape.js';
 import { parts, partOf, feels, feelOf, write } from './compose.js';
 import { parseChord, parseKey, key as makeKey, guessKey, nameChord, transpose, remap, mod, hash } from './theory.js';
@@ -117,12 +130,30 @@ export function read(song) {
 // What the planner is shown. Section numbers are how it refers back.
 export function outline(song) {
   const r = read(song);
+  const f = resolveFlyer(song);
   return {
     title: r.title,
     world: r.world,
     bpm: r.bpm,
     key: r.key.name,
     feel: r.feel,
+    speed: song.speed,
+    flyer: {
+      prompts: f.prompts,
+      formation: f.formation,
+      trail: f.trail,
+      scale: f.scale,
+    },
+    tracks: song.tracks.map((t) => ({
+      name: t.name,
+      audio: Boolean(t.audio),
+      muted: Boolean(t.muted),
+      solo: Boolean(t.solo),
+      visual: (() => {
+        const v = resolveVisual(t);
+        return { shape: v.shape, color: v.color || 'auto', lane: v.lane, height: v.height, size: v.size };
+      })(),
+    })),
     sections: r.sections.map((s, i) => ({
       section: i + 1,
       name: s.name,
@@ -132,6 +163,283 @@ export function outline(song) {
       playing: s.playing,
     })),
   };
+}
+
+const flyerFormationKeys = new Set(flyerFormations.map(([k]) => k));
+const flyerTrailKeys = new Set(flyerTrails.map(([k]) => k));
+const allFlyerPresetPrompts = flyerPresets.filter(([, p]) => !!p).map(([, p]) => p);
+const visualShapeKeys = new Set(visualShapes.map(([k]) => k));
+const visualLaneKeys = new Set(visualLanes.map(([k]) => k));
+const visualHeightKeys = new Set(visualHeights.map(([k]) => k));
+const visualReactKeys = new Set(visualReacts.map(([k]) => k));
+const namedVisualColors = {
+  red: '#ef4444',
+  crimson: '#e63946',
+  orange: '#ff7a29',
+  amber: '#f59e0b',
+  gold: '#fbbf24',
+  yellow: '#facc15',
+  green: '#22c55e',
+  emerald: '#10b981',
+  teal: '#14b8a6',
+  cyan: '#38e8ff',
+  aqua: '#22d3ee',
+  blue: '#3b82f6',
+  indigo: '#6366f1',
+  purple: '#a855f7',
+  violet: '#8b5cf6',
+  magenta: '#ec4899',
+  pink: '#f472b6',
+  white: '#f8fafc',
+};
+
+function expandFlyerPrompt(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const low = s.toLowerCase();
+  const exact = flyerPresets.find(([name, p]) => p && name.toLowerCase() === low);
+  if (exact) return exact[1];
+  const shortAlias = {
+    cat: 'Flying Cat',
+    kitty: 'Flying Cat',
+    dog: 'Flying Dog',
+    puppy: 'Flying Dog',
+    hero: 'Caped Hero',
+    superhero: 'Caped Hero',
+    whale: 'Sky Whale',
+    ship: 'Starfighter',
+    spaceship: 'Starfighter',
+    saucer: 'UFO',
+  }[low];
+  if (shortAlias) return flyerPresets.find(([name]) => name === shortAlias)?.[1] || s;
+  return s.slice(0, 240);
+}
+
+function shortFlyerName(prompt) {
+  const preset = flyerPresets.find(([, p]) => p === prompt);
+  if (preset) return preset[0];
+  return prompt.length > 32 ? prompt.slice(0, 29) + '...' : prompt;
+}
+
+export function applyFlyer(song, spec) {
+  if (!spec || typeof spec !== 'object') return [];
+  const cur = resolveFlyer(song);
+  let prompts = [...cur.prompts];
+  let formation = cur.formation;
+  let trail = cur.trail;
+  let scale = cur.scale;
+  let changed = false;
+  const notes = [];
+
+  if (spec.clear === true || spec.prompts === null || (Array.isArray(spec.prompts) && spec.prompts.length === 0)) {
+    if (prompts.length) {
+      prompts = [];
+      changed = true;
+      notes.push('Cleared flyers');
+    }
+  } else if (spec.all === true) {
+    const extras = prompts.filter((p) => !allFlyerPresetPrompts.includes(p));
+    prompts = [...allFlyerPresetPrompts, ...extras].slice(0, 16);
+    changed = true;
+    notes.push('All ' + prompts.length + ' flyers active');
+  } else {
+    if (spec.prompts !== undefined) {
+      const next = (Array.isArray(spec.prompts) ? spec.prompts : [spec.prompts])
+        .map(expandFlyerPrompt)
+        .filter(Boolean);
+      const unique = [...new Set(next)].slice(0, 16);
+      if (unique.length && unique.join('|') !== prompts.join('|')) {
+        prompts = unique;
+        changed = true;
+        notes.push('Flyers: ' + named(prompts.map(shortFlyerName)));
+      }
+    }
+    if (spec.add !== undefined) {
+      const toAdd = (Array.isArray(spec.add) ? spec.add : [spec.add]).map(expandFlyerPrompt).filter(Boolean);
+      const added = [];
+      for (const p of toAdd) {
+        if (!prompts.includes(p) && prompts.length < 16) {
+          prompts.push(p);
+          added.push(shortFlyerName(p));
+        }
+      }
+      if (added.length) {
+        changed = true;
+        notes.push('Added ' + named(added));
+      }
+    }
+    if (spec.remove !== undefined) {
+      const terms = (Array.isArray(spec.remove) ? spec.remove : [spec.remove])
+        .map((x) => String(x || '').trim().toLowerCase())
+        .filter(Boolean);
+      const beforeLen = prompts.length;
+      prompts = prompts.filter((p) => {
+        const low = p.toLowerCase();
+        const short = shortFlyerName(p).toLowerCase();
+        return !terms.some((t) => low.includes(t) || short.includes(t));
+      });
+      if (prompts.length !== beforeLen) {
+        changed = true;
+        notes.push('Removed flyer');
+      }
+    }
+  }
+
+  if (typeof spec.formation === 'string') {
+    const raw = spec.formation.trim().toLowerCase();
+    const mapped =
+      raw === 'ring' || raw === 'sky ring'
+        ? 'circle'
+        : raw === 'v-formation' || raw === 'v formation'
+          ? 'v'
+          : raw === 'diagonal'
+            ? 'echelon'
+            : raw;
+    if (flyerFormationKeys.has(mapped) && mapped !== formation) {
+      formation = mapped;
+      changed = true;
+      const label = flyerFormations.find(([k]) => k === formation)?.[1] || formation;
+      notes.push(label);
+    }
+  }
+  if (typeof spec.trail === 'string') {
+    const raw = spec.trail.trim().toLowerCase();
+    const mapped = raw === 'embers' || raw === 'flames' ? 'fire' : raw === 'off' ? 'none' : raw;
+    if (flyerTrailKeys.has(mapped) && mapped !== trail) {
+      trail = mapped;
+      changed = true;
+      notes.push(mapped === 'none' ? 'No flyer trail' : mapped[0].toUpperCase() + mapped.slice(1) + ' trail');
+    }
+  }
+  if (spec.scale !== undefined && Number.isFinite(+spec.scale)) {
+    const s = clamp(Math.round(+spec.scale * 100) / 100, 0.4, 2.4);
+    if (Math.abs(s - scale) >= 0.02) {
+      scale = s;
+      changed = true;
+      notes.push('Flyer size ' + scale.toFixed(1) + 'x');
+    }
+  }
+  if (changed) {
+    song.flyer = { prompt: prompts[0] || '', prompts, scale, formation, trail };
+  }
+  return notes;
+}
+
+function matchTracks(song, key) {
+  const raw = String(key || '').trim().toLowerCase();
+  if (!raw) return [];
+  if (raw === 'all' || raw === 'everything' || raw === 'every track') return [...song.tracks];
+  // First match by track name or filename (covers imported audio stems like Vocals, Drums, Bass, Synths / Other)
+  const byName = song.tracks.filter(
+    (t) =>
+      t.name.toLowerCase() === raw ||
+      t.name.toLowerCase().includes(raw) ||
+      (t.audio && String(t.file || '').toLowerCase().includes(raw)),
+  );
+  if (byName.length) return byName;
+  const [part] = partNames([raw]);
+  if (part) return song.tracks.filter((t) => !t.audio && partOf(t) === part);
+  return [];
+}
+
+function parseColor(raw) {
+  if (typeof raw !== 'string') return undefined;
+  const s = raw.trim().toLowerCase();
+  if (!s || s === 'auto' || s === 'default') return '';
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  if (Object.hasOwn(namedVisualColors, s)) return namedVisualColors[s];
+  for (const [name, hex] of Object.entries(namedVisualColors)) {
+    if (s.includes(name)) return hex;
+  }
+  return undefined;
+}
+
+export function applyVisuals(song, spec) {
+  if (!spec || typeof spec !== 'object') return [];
+  const notes = [];
+  for (const [targetKey, patch] of Object.entries(spec)) {
+    if (!patch || typeof patch !== 'object') continue;
+    const tracks = matchTracks(song, targetKey);
+    if (!tracks.length) continue;
+    let touched = false;
+    for (const t of tracks) {
+      if (patch.reset === true) {
+        delete t.visual;
+        touched = true;
+        continue;
+      }
+      const v = { ...resolveVisual(t) };
+      if (patch.color !== undefined) {
+        const c = parseColor(patch.color);
+        if (c !== undefined && c !== v.color) {
+          v.color = c;
+          touched = true;
+        }
+      }
+      if (typeof patch.shape === 'string') {
+        const sh = patch.shape.trim().toLowerCase();
+        const mapped =
+          sh === 'orbs' || sh === 'glow'
+            ? 'orb'
+            : sh === 'rings'
+              ? 'ring'
+              : sh === 'pillars' || sh === 'beams' || sh === 'beam'
+                ? 'pillar'
+                : sh === 'sparks'
+                  ? 'spark'
+                  : sh === 'hidden' || sh === 'hide' || sh === 'none'
+                    ? 'off'
+                    : sh;
+        if (visualShapeKeys.has(mapped) && mapped !== v.shape) {
+          v.shape = mapped;
+          touched = true;
+        }
+      }
+      if (typeof patch.lane === 'string') {
+        const ln = patch.lane.trim().toLowerCase();
+        if (visualLaneKeys.has(ln) && ln !== v.lane) {
+          v.lane = ln;
+          touched = true;
+        }
+      }
+      if (typeof patch.height === 'string') {
+        const ht = patch.height.trim().toLowerCase();
+        if (visualHeightKeys.has(ht) && ht !== v.height) {
+          v.height = ht;
+          touched = true;
+        }
+      }
+      if (typeof patch.react === 'string') {
+        const rc = patch.react.trim().toLowerCase();
+        if (visualReactKeys.has(rc) && rc !== v.react) {
+          v.react = rc;
+          touched = true;
+        }
+      }
+      for (const [k, lo, hi] of [
+        ['size', 0.3, 3.0],
+        ['sensitivity', 0.2, 2.5],
+        ['spread', 0.2, 3.0],
+        ['drift', 0.1, 3.0],
+        ['distance', 25, 130],
+        ['rate', 0.04, 0.5],
+      ]) {
+        if (patch[k] !== undefined && Number.isFinite(+patch[k])) {
+          const val = clamp(Math.round(+patch[k] * 100) / 100, lo, hi);
+          if (Math.abs(val - v[k]) >= 0.01) {
+            v[k] = val;
+            touched = true;
+          }
+        }
+      }
+      if (touched) t.visual = v;
+    }
+    if (touched) {
+      const label = targetKey.toLowerCase() === 'all' ? 'All flight visuals' : tracks[0].name + ' visuals';
+      notes.push(patch.reset === true ? label + ' reset' : label + ' updated');
+    }
+  }
+  return notes;
 }
 
 // ---- Writing notes ----
@@ -233,6 +541,8 @@ export function build(plan, heard = '', beat = null) {
   for (const p of Object.keys(parts))
     if (sections.some((s) => s.playing.includes(p))) trackFor(song, p, state.feel);
   sections.forEach((s, i) => render(song, state, i, s.playing));
+  if (plan.flyer) applyFlyer(song, plan.flyer);
+  if (plan.visuals) applyVisuals(song, plan.visuals);
   store(song, state);
   return song;
 }
@@ -420,16 +730,24 @@ export function revise(song, patch, heard = '', ids = song.sections.map((s) => s
   if (dropped) song.tracks = song.tracks.filter((t) => t.audio || used.has(partOf(t)) || had.has(partOf(t)));
 
   for (const [p, move] of Object.entries(patch.mix && typeof patch.mix === 'object' ? patch.mix : {})) {
-    const [part] = partNames([p]);
-    const found = song.tracks.filter((t) => part && partOf(t) === part);
-    const how = String(move).toLowerCase();
-    if (!found.length || !/^(up|down|mute|unmute|louder|quieter)$/.test(how)) continue;
+    const found = matchTracks(song, p);
+    const how = String(move).toLowerCase().trim();
+    if (!found.length || !/^(up|down|mute|unmute|solo|unsolo|louder|quieter)$/.test(how)) continue;
     for (const t of found) {
       if (how === 'mute' || how === 'unmute') t.muted = how === 'mute';
+      else if (how === 'solo' || how === 'unsolo') t.solo = how === 'solo';
       else t.gain = clamp(t.gain * (/up|louder/.test(how) ? 1.4 : 0.68), 0.05, 1.2);
     }
-    done.push(parts[part][1] + ' ' + ({ up: 'louder', down: 'quieter', mute: 'muted', unmute: 'back on' }[how] || how));
+    const label = p.toLowerCase() === 'all' ? 'All tracks' : found[0].name;
+    done.push(
+      label +
+        ' ' +
+        ({ up: 'louder', down: 'quieter', mute: 'muted', unmute: 'back on', solo: 'soloed', unsolo: 'unsoloed' }[how] ||
+          how),
+    );
   }
+  if (patch.flyer) done.push(...applyFlyer(song, patch.flyer));
+  if (patch.visuals) done.push(...applyVisuals(song, patch.visuals));
   for (const [text, where] of affected) {
     const all = where.length === state.sections.length && where.length > 2;
     done.push((all ? 'Whole song' : named([...new Set(where.map((i) => state.sections[i]?.name || 'Section'))])) + ': ' + text);

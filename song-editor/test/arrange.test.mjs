@@ -155,3 +155,73 @@ test('before and after a section point at its neighbors', () => {
   assert.match(places('a solo after the last chorus', current), /following section 3 or 5/);
   assert.equal(places('make the chorus bigger', current), '');
 });
+test('voice controls flyers, squadron formations, trails, and scale', () => {
+  const song = build(
+    { ...plan(), flyer: { prompts: ['Dragon'], formation: 'v', trail: 'fire', scale: 1.5 } },
+    'dragon over canyon',
+  );
+  assert.equal(song.flyer.prompts.length, 1);
+  assert.match(song.flyer.prompts[0], /dragon/i);
+  assert.equal(song.flyer.formation, 'v');
+  assert.equal(song.flyer.trail, 'fire');
+  assert.equal(song.flyer.scale, 1.5);
+  validate(song);
+
+  const notes1 = revise(song, { flyer: { add: ['Unicorn', 'Flying Cat'], formation: 'circle', trail: 'rainbow' } }, 'add unicorn and cat in a circle with rainbow trails');
+  assert.equal(song.flyer.prompts.length, 3);
+  assert.equal(song.flyer.formation, 'circle');
+  assert.equal(song.flyer.trail, 'rainbow');
+  assert.ok(notes1.length >= 2);
+  validate(song);
+
+  revise(song, { flyer: { remove: ['dragon'] } }, 'remove the dragon');
+  assert.equal(song.flyer.prompts.length, 2);
+  revise(song, { flyer: { all: true, formation: 'swarm' } }, 'all flyers in a swarm');
+  assert.equal(song.flyer.prompts.length, 14);
+  assert.equal(song.flyer.formation, 'swarm');
+  assert.equal(outline(song).flyer.prompts.length, 14);
+  revise(song, { flyer: { clear: true } }, 'clear flyers');
+  assert.equal(song.flyer.prompts.length, 0);
+  validate(song);
+});
+test('voice controls flight visuals and solo/mute on synth and audio tracks', () => {
+  const song = fresh(true);
+  song.tracks.push({
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'Vocals',
+    audio: true,
+    file: 'electric-glow-vocals.wav',
+    start: 0,
+    duration: 165,
+    offset: 0,
+    length: 165,
+    gain: 1,
+    muted: false,
+    solo: false,
+  });
+  const notes = revise(
+    song,
+    {
+      mix: { vocals: 'solo', drums: 'down' },
+      visuals: {
+        drums: { color: 'cyan', shape: 'pillar', size: 1.8, react: 'transient' },
+        vocals: { color: '#a855f7', shape: 'orb', height: 'high' },
+      },
+    },
+    'solo vocals, lower drums, make drums cyan pillars and vocals purple orbs',
+  );
+  const vocals = song.tracks.find((t) => t.name === 'Vocals');
+  const drums = song.tracks.find((t) => t.inst === 'disco_drums');
+  assert.equal(vocals.solo, true);
+  assert.equal(drums.visual.color, '#38e8ff');
+  assert.equal(drums.visual.shape, 'pillar');
+  assert.equal(drums.visual.size, 1.8);
+  assert.equal(vocals.visual.color, '#a855f7');
+  assert.equal(vocals.visual.shape, 'orb');
+  assert.ok(notes.length >= 3);
+  assert.ok(outline(song).tracks.some((t) => t.name === 'Vocals' && t.solo === true));
+  revise(song, { mix: { vocals: 'unsolo' }, visuals: { drums: { reset: true } } }, 'unsolo vocals and reset drum visuals');
+  assert.equal(vocals.solo, false);
+  assert.equal(drums.visual, undefined);
+  validate(song);
+});

@@ -30,6 +30,7 @@ import { hues } from './flight.js';
 import { presets } from './landscape.js';
 import { flyerPresets, flyerFormations, flyerTrails } from './flyer-spec.js';
 import { createVideoRecorder, videoAspects } from './record.js';
+import { talk } from './talk.js';
 import { timeline } from './timeline.js';
 import { piano } from './roll.js';
 
@@ -541,6 +542,129 @@ for (const b of document.querySelectorAll('[data-export]'))
     });
   };
 $('help').onclick = () => $('guide').showModal();
+talk({
+  song: () => song,
+  pause,
+  preview: (text) => sky.change(text || song.world),
+  command(name) {
+    if (name === 'play' || name === 'pause') {
+      if (player.playing !== (name === 'play')) toggle();
+      return true;
+    }
+    if (name === 'stop') {
+      $('stop').click();
+      return true;
+    }
+    if (name === 'expand') {
+      if (!document.body.classList.contains('expanded')) $('expand').click();
+      return true;
+    }
+    if (name === 'show-editor') {
+      if (document.body.classList.contains('expanded')) $('expand').click();
+      return true;
+    }
+    if (name === 'split' || name === 'stacked') {
+      if (document.body.classList.contains('expanded')) $('expand').click();
+      $(name).click();
+      return true;
+    }
+    if (name === 'auto-pan-on' || name === 'auto-pan-off') {
+      const want = name === 'auto-pan-on';
+      const isOn = $('auto-pan').getAttribute('aria-pressed') === 'true';
+      if (isOn !== want) sky.autoPan();
+      return true;
+    }
+    if (name === 'reset-view') {
+      sky.resetCamera();
+      return true;
+    }
+    if (name === 'all-flyers') {
+      $('flyer-all').click();
+      return true;
+    }
+    if (name === 'clear-flyers') {
+      $('flyer-clear').click();
+      return true;
+    }
+    if (name === 'record-video') {
+      if (!videoRec?.active) $('export-video').click();
+      return true;
+    }
+    if (name === 'stop-recording') {
+      if (videoRec?.active) {
+        stopVideoRecording();
+        return true;
+      }
+      return false;
+    }
+    if ($(name)?.disabled) return false;
+    $(name)?.click();
+    return Boolean($(name));
+  },
+  applyView(v) {
+    if (!v || typeof v !== 'object') return [];
+    const notes = [];
+    if (typeof v.layout === 'string') {
+      const l = v.layout.toLowerCase();
+      if ((l === 'expanded' || l === 'flight' || l === 'fullscreen') && !document.body.classList.contains('expanded')) {
+        $('expand').click();
+        notes.push('Expanded flight');
+      } else if (l === 'editor' && document.body.classList.contains('expanded')) {
+        $('expand').click();
+        notes.push('Showing editor');
+      } else if (l === 'split' || l === 'stacked') {
+        if (document.body.classList.contains('expanded')) $('expand').click();
+        $(l).click();
+        notes.push(l === 'split' ? 'Split view' : 'Stacked view');
+      }
+    }
+    if (typeof v.autoPan === 'boolean') {
+      const isOn = $('auto-pan').getAttribute('aria-pressed') === 'true';
+      if (isOn !== v.autoPan) sky.autoPan();
+      notes.push(v.autoPan ? 'Auto pan on' : 'Auto pan off');
+    }
+    if (v.resetView === true) {
+      sky.resetCamera();
+      notes.push('Camera reset');
+    }
+    if (typeof v.aspect === 'string' && ['16:9', '9:16', '1:1'].includes(v.aspect)) {
+      $('video-aspect').value = v.aspect;
+    }
+    if (v.recordVideo === 'start' && !videoRec?.active) {
+      $('export-video').click();
+      notes.push('Recording video');
+    } else if (v.recordVideo === 'stop' && videoRec?.active) {
+      stopVideoRecording();
+      notes.push('Stopped video recording');
+    }
+    return notes;
+  },
+  change(fn, mix) {
+    let result = [];
+    const before = JSON.stringify(song);
+    const trial = structuredClone(song);
+    if (!fn(trial)?.length && JSON.stringify(trial) === before) return result;
+    change(() => (result = fn(song) || []), { mix, center: true });
+    si = Math.min(si, song.sections.length - 1);
+    ti = Math.min(ti, song.tracks.length - 1);
+    render(true);
+    return result;
+  },
+  replace(next) {
+    change(
+      () => {
+        if (!next.flyer && song.flyer) next.flyer = structuredClone(song.flyer);
+        validate(next);
+        song = next;
+        assets = new Map();
+        si = ti = 0;
+        ni = -1;
+      },
+      { center: true },
+    );
+    if (song === next) seek(0);
+  },
+});
 $('title').onchange = (e) => change(() => (song.title = e.target.value.trim() || song.title));
 $('bpm').onchange = (e) => change(() => (song.bpm = clamp(Math.round(+e.target.value), 40, 220)));
 $('speed').onchange = (e) => change(() => (song.speed = +e.target.value), { mix: true });

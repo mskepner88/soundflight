@@ -865,10 +865,6 @@ function buildCat(spec) {
         seg.rotation.x = 0.14 + Math.cos(t * 3.8 - i * 0.55) * 0.14;
       });
       cape?.animate(t, energy);
-      for (const { pivot, idx } of dreads) {
-        pivot.rotation.y = Math.sin(t * (7.2 + energy * 4.0) - idx * 0.48) * 0.16;
-        pivot.rotation.x = Math.cos(t * (6.4 + energy * 3.0) - idx * 0.35) * 0.12;
-      }
       for (const w of wings) {
         w.root.rotation.z = w.side * (0.2 + Math.sin(t * 5.6) * 0.55);
         w.outerPivot.rotation.z = w.side * Math.sin(t * 5.6 - 0.5) * 0.38;
@@ -985,10 +981,6 @@ function buildDog(spec) {
       }
       for (const l of legs) l.pivot.rotation.x = Math.sin(t * 4.5 + l.phase) * 0.14;
       cape?.animate(t, energy);
-      for (const { pivot, idx } of dreads) {
-        pivot.rotation.y = Math.sin(t * (7.2 + energy * 4.0) - idx * 0.48) * 0.16;
-        pivot.rotation.x = Math.cos(t * (6.4 + energy * 3.0) - idx * 0.35) * 0.12;
-      }
       for (const w of wings) {
         w.root.rotation.z = w.side * (0.2 + Math.sin(t * 5.2) * 0.55);
         w.outerPivot.rotation.z = w.side * Math.sin(t * 5.2 - 0.5) * 0.38;

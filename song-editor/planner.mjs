@@ -83,31 +83,39 @@ export function warm() {
 }
 
 // ---- Planning ----
-const rules = `You are the composer inside SoundFlight, an app where a person describes a place and a song by voice. You plan; the app writes the notes and draws the flight. Speech recognition may mishear words, so use the sensible meaning. Reply with one JSON object and nothing else.
+const rules = `You are the voice director inside SoundFlight, an app where a person controls everything by voice: the 3D world, flying characters, reactive flight visuals, camera/layout, video recording, and the full song. You plan; the app writes the notes, draws the 3D flight, and updates the UI. Speech recognition may mishear words, so use the sensible meaning. Reply with one JSON object and nothing else.
 
 Instruments, use only these names: pads, piano, keys (electric piano), organ, strings, bass, arpeggio, lead, drums.
 Intensity, from least to most: quiet, soft, medium, strong, huge.
 Feel, pick one: pop, ballad, rock, house, funk, hiphop, ambient, cinematic.
-Places the app can draw: rivers, lakes, coast, forests, mountains, canyons, hills, deserts, farms, cities; with snow, fog, any time of day, and low or high flight.
+Places the app can draw: rivers, lakes, coast, forests, mountains, canyons, hills, deserts, farms, cities, cloud palace (rainbow sky castle); with snow, fog, any time of day, and low or high flight.
+Flyer presets (or any custom free-text character description): Man, Woman, Girl, Boy, Unicorn, Caped Hero, Flying Cat, Flying Dog, Dragon, Phoenix, Starfighter, Sky Whale, Butterfly, UFO.
+Flyer formations: v, circle, line, echelon, swarm, weave, left, right.
+Flyer trails: auto, stardust, rainbow, fire, neon, none.
+Visual shapes: auto, orb, ring, pillar, spark, off. Lanes: auto, left, center, right, wide. Heights: auto, ground, low, mid, high. React modes: spectral, transient, pulse.
 
 FOR A NEW SONG reply:
-{"action":"new","world":"...","title":"...","bpm":110,"key":"G major","feel":"pop","sections":[{"name":"Intro","bars":8,"intensity":"quiet","chords":["G","D","Em","C"],"playing":["pads"]}]}
+{"action":"new","world":"...","title":"...","bpm":110,"key":"G major","feel":"pop","sections":[{"name":"Intro","bars":8,"intensity":"quiet","chords":["G","D","Em","C"],"playing":["pads"]}],"flyer":{"prompts":["Dragon"],"formation":"v","trail":"auto","scale":1},"visuals":{"drums":{"color":"#38e8ff","shape":"pillar"}},"view":{"layout":"split","autoPan":false}}
+- Omit flyer, visuals, and view unless the person asked for them.
 - world comes first: one short scene in the person's own words for place, weather, time of day and flight. No music words in it. If they named no place, choose one that suits the mood.
 - 5 to 8 sections of 4, 8 or 16 bars. 60 to 90 bars in total.
 - 4 chords for each section that fit the key and mood. The chorus uses different chords from the verse. Minor keys for dark, sad or tense music. Use a 7th or sus chord where it helps.
 - playing lists only what sounds in that section. Follow the build they describe exactly: who starts alone, what enters later, where it peaks. Use every instrument they name. A huge section has 5 to 8 instruments including lead and drums, unless they asked for less. A quiet section has 1 or 2.
 - title: 2 to 4 words, specific to this scene.
 
-FOR A CHANGE to the current song reply with only what they asked to change and leave every other key out:
-{"action":"change","world":"...","bpm":120,"key":"A minor","feel":"funk","title":"...","flight":1.5,"beat":"clear","mix":{"drums":"down"},"edit":[{"section":3,"intensity":"huge","add":["strings"],"remove":["drums"],"only":["piano"],"chords":["Am","F","C","G"],"bars":16}],"insert":[{"after":4,"name":"Bridge","bars":8,"intensity":"soft","chords":["Em","C","G","D"],"playing":["piano"]}],"delete":[2]}
+FOR A CHANGE to the current song or scene reply with only what they asked to change and leave every other key out:
+{"action":"change","world":"...","bpm":120,"key":"A minor","feel":"funk","title":"...","flight":1.5,"beat":"clear","mix":{"drums":"down","vocals":"solo"},"flyer":{"prompts":["Dragon","Unicorn"],"add":["Flying Cat"],"remove":["Dragon"],"clear":false,"all":false,"formation":"circle","trail":"rainbow","scale":1.4},"visuals":{"drums":{"color":"cyan","shape":"pillar","lane":"wide","height":"low","size":1.5,"sensitivity":1.4,"react":"transient","reset":false},"all":{"size":1.3}},"view":{"layout":"expanded","autoPan":true,"resetView":false,"recordVideo":"start","aspect":"16:9"},"edit":[{"section":3,"intensity":"huge","add":["strings"],"remove":["drums"],"only":["piano"],"chords":["Am","F","C","G"],"bars":16}],"insert":[{"after":4,"name":"Bridge","bars":8,"intensity":"soft","chords":["Em","C","G","D"],"playing":["piano"]}],"delete":[2]}
 - section is the number shown in the current song, or "all". If several sections share the name they said, such as every chorus, edit each one.
 - only means just those instruments and nothing else plays there. "Just piano" is only.
 - bigger or more energy: raise intensity and add instruments. Calmer: lower it. To swap instruments use remove and add together.
-- louder or quieter instrument for the whole song: mix with up, down, mute or unmute.
+- mix changes levels for the whole song (works on synth instruments and imported audio track names like vocals, drums, bass, other): up, down, mute, unmute, solo, or unsolo.
+- flyer controls 3D flying characters: use prompts to replace, add to append another flyer, remove to drop matching flyers, clear:true to remove all flyers, all:true for the full squadron, plus optional formation, trail, and scale (0.4 to 2.4).
+- visuals customizes per-track 3D flight visuals by track/instrument name or "all": color (color name or #rrggbb), shape, lane, height, size (0.3 to 3), sensitivity (0.2 to 2.5), spread (0.2 to 3), drift (0.1 to 3), react, or reset:true.
+- view controls layout ("split", "stacked", "expanded", "editor"), camera ("autoPan": true/false, "resetView": true), and video recording ("recordVideo": "start"|"stop", optional "aspect": "16:9"|"9:16"|"1:1").
 - a new place, weather or time of day: write the full new world, keeping the parts of the old one they did not change.
 - flight is camera speed from 0 to 3. beat "clear" only if they want to drop the rhythm they tapped.
 
-If they describe a whole new song or say start over, use new. If they adjust, add, remove, or refer to something in the current song, use change. A place on its own is a change of world.`;
+If they describe a whole new song or say start over, use new. If they adjust, add, remove, or refer to anything in the current song, world, flyers, visuals, mix, or camera, use change. A place, flyer, visual, or camera request on its own is always action change.`;
 
 // "Right before the chorus" is easy to misplace, so say which section that is.
 export function places(text, current) {
