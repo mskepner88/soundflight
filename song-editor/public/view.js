@@ -30,7 +30,7 @@ export function view() {
     last = performance.now();
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
     new ResizeObserver(() => renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)).observe(
       canvas,
     );
@@ -39,14 +39,25 @@ export function view() {
   }
   const syncResetBtn = () => {
     const b = $('reset-view');
-    if (!b || !world) return;
+    const ap = $('auto-pan');
+    const apCheck = $('flyer-autopan');
+    if (!world) return;
     const s = world.getCameraState();
-    b.hidden = Math.abs(s.tYaw) < 0.01 && Math.abs(s.tPitch) < 0.01 && Math.abs(s.tDist - 1) < 0.02;
+    if (b)
+      b.hidden =
+        !s.autoPan && Math.abs(s.tYaw) < 0.01 && Math.abs(s.tPitch) < 0.01 && Math.abs(s.tDist - 1) < 0.02;
+    if (ap) {
+      ap.hidden = !flyerConfig?.prompt?.trim() && !s.autoPan;
+      ap.setAttribute('aria-pressed', !!s.autoPan);
+      ap.classList.toggle('active', !!s.autoPan);
+    }
+    if (apCheck) apCheck.checked = !!s.autoPan;
   };
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !world) return;
     canvas.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    world.setDragging(true);
     canvas.classList.add('dragging');
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -61,6 +72,7 @@ export function view() {
   const endDrag = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
+    world?.setDragging(false);
     canvas.classList.remove('dragging');
   };
   canvas.addEventListener('pointerup', endDrag);
@@ -98,6 +110,14 @@ export function view() {
       flyerKey = key;
       flyerConfig = config;
       world?.setFlyer(config);
+      syncResetBtn();
+    },
+    autoPan(on) {
+      if (!world) return;
+      const next = on === undefined ? !world.getCameraState().autoPan : !!on;
+      world.setAutoPan(next);
+      syncResetBtn();
+      return next;
     },
     resetCamera() {
       world?.resetCamera();

@@ -62,6 +62,8 @@
             hidden
           >
             Reset view</button
+          ><button id="auto-pan" aria-pressed="false" title="Auto-pan camera 360 around flyer (O)" hidden>
+            Auto pan</button
           ><button id="flyer-btn" title="Add or customize a flying character">Flyer</button
           ><button id="expand">Expand flight</button>
         </div>
@@ -241,6 +243,10 @@
         <label
           >Scale <strong id="flyer-scale-val">1.0x</strong>
           <input id="flyer-scale" type="range" min="0.4" max="2.2" step="0.05" />
+        </label>
+        <label class="flyer-check"
+          >Auto-pan camera (360° orbit)
+          <input id="flyer-autopan" type="checkbox" />
         </label>
       </div>
     </dialog>

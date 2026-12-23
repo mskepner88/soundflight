@@ -854,9 +854,16 @@ nav {
 .render-options select {
   max-width: 65%;
 }
-#flyer-btn.active {
+#flyer-btn.active,
+#auto-pan.active {
   border-color: var(--gold);
   color: var(--gold);
+}
+.flyer-check input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--gold);
+  cursor: pointer;
 }
 #flyer-dialog {
   width: min(520px, 94%);

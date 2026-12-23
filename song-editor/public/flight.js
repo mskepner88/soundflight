@@ -53,7 +53,7 @@ export class Flight {
     this.slowFrames = 0;
     this.reduced = renderer.getPixelRatio() < 0.9;
     this.flyer = null;
-    this.cam = { yaw: 0, pitch: 0, dist: 1, tYaw: 0, tPitch: 0, tDist: 1 };
+    this.cam = { yaw: 0, pitch: 0, dist: 1, tYaw: 0, tPitch: 0, tDist: 1, autoPan: false, panPhase: 0, dragging: false };
     this.loadSections();
   }
   orbit(dYaw, dPitch) {
@@ -63,7 +63,14 @@ export class Flight {
   dolly(factor) {
     this.cam.tDist = T.MathUtils.clamp(this.cam.tDist * factor, 0.35, 2.4);
   }
+  setDragging(on) {
+    this.cam.dragging = !!on;
+  }
+  setAutoPan(on) {
+    this.cam.autoPan = !!on;
+  }
   resetCamera() {
+    this.cam.autoPan = false;
     this.cam.tYaw = 0;
     this.cam.tPitch = 0;
     this.cam.tDist = 1;
@@ -224,6 +231,13 @@ export class Flight {
       metrics,
       playing,
     });
+    if (this.cam.autoPan && !this.cam.dragging) {
+      const rate = playing ? 0.44 : 0.28;
+      this.cam.panPhase += dt * rate;
+      this.cam.tYaw += dt * rate;
+      this.cam.tPitch = 0.08 + Math.sin(this.cam.panPhase * 0.72) * 0.26;
+      this.cam.tDist = 0.88 + Math.sin(this.cam.panPhase * 0.45) * 0.14;
+    }
     const k = 1 - Math.exp(-dt * 11);
     this.cam.yaw += (this.cam.tYaw - this.cam.yaw) * k;
     this.cam.pitch += (this.cam.tPitch - this.cam.pitch) * k;

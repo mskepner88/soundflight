@@ -530,6 +530,8 @@ $('flyer-btn').onclick = () => {
   $('flyer-dialog').showModal();
 };
 $('reset-view').onclick = () => sky.resetCamera();
+$('auto-pan').onclick = () => sky.autoPan();
+$('flyer-autopan').onchange = (e) => sky.autoPan(e.target.checked);
 $('flyer-form').onsubmit = (e) => {
   e.preventDefault();
   setFlyer({ prompt: $('flyer-prompt').value.trim() });
@@ -762,6 +764,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'f' || (e.key === 'Escape' && document.body.classList.contains('expanded')))
     $('expand').click();
   if (e.key.toLowerCase() === 'r') sky.resetCamera();
+  if (e.key.toLowerCase() === 'o') sky.autoPan();
   if (['Delete', 'Backspace'].includes(e.key) && track() && !track().audio && ni >= 0)
     $('delete-note').click();
 });
