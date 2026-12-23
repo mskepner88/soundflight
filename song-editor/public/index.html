@@ -102,6 +102,7 @@
             Auto pan</button
           ><button id="lyrics-btn" title="Show or edit on-screen lyrics">Lyrics</button
           ><button id="flyer-btn" title="Add or customize a flying character">Flyer</button
+          ><button id="hue-btn" aria-pressed="false" title="Sync Philips Hue lights to stems and beats">Hue Lights</button
           ><button id="expand">Expand flight</button>
         </div>
       </div>
@@ -362,6 +363,52 @@
           >Auto-pan camera (360° orbit)
           <input id="flyer-autopan" type="checkbox" />
         </label>
+      </div>
+    </dialog>
+    <dialog id="hue-dialog">
+      <form method="dialog"><button>Close</button></form>
+      <h2>Philips Hue Sync</h2>
+      <p class="hue-subtitle">
+        Stream stem- and beat-reactive lighting to your Hue Entertainment Area over local DTLS (30 Hz).
+      </p>
+      <div id="hue-status" class="hue-status" role="status">Checking Hue Bridge…</div>
+      <div class="hue-row">
+        <input id="hue-ip" type="text" placeholder="Bridge IP (e.g. 192.168.1.50)" aria-label="Hue Bridge IP" />
+        <button id="hue-discover" type="button">Find</button>
+        <button id="hue-pair" type="button" class="gold">Pair Bridge</button>
+      </div>
+      <p id="hue-area-hint" class="hue-hint" hidden>
+        No Entertainment Area found on your bridge yet. Open the Philips Hue app, go to Settings › Entertainment areas, create one for your basement lights, then click Refresh.
+      </p>
+      <div class="render-options flyer-options">
+        <label
+          >Entertainment Area
+          <span class="hue-area-wrap">
+            <select id="hue-area" aria-label="Hue Entertainment Area"></select>
+            <button id="hue-refresh" type="button">Refresh</button>
+          </span>
+        </label>
+        <label
+          >Show style
+          <select id="hue-mode" aria-label="Hue lightshow style"></select>
+        </label>
+        <label
+          >Max brightness <strong id="hue-brightness-val">85%</strong>
+          <input id="hue-brightness" type="range" min="15" max="100" step="5" value="85" />
+        </label>
+        <label
+          >Reactivity <strong id="hue-reactivity-val">1.0x</strong>
+          <input id="hue-reactivity" type="range" min="0.4" max="1.8" step="0.1" value="1.0" />
+        </label>
+      </div>
+      <div class="hue-preview-wrap">
+        <span class="hue-preview-label">Live light preview</span>
+        <div id="hue-preview" class="hue-preview" aria-label="Live Hue light colors"></div>
+      </div>
+      <div class="hue-actions">
+        <button id="hue-toggle" type="button" class="gold" disabled>Start Hue Sync</button>
+        <button id="hue-test" type="button" disabled>Test lights</button>
+        <button id="hue-forget" type="button" hidden>Disconnect bridge</button>
       </div>
     </dialog>
     <dialog id="exports">

@@ -1071,6 +1071,99 @@ nav {
 .flyer-options input[type='range'] {
   width: 140px;
 }
+#hue-btn.hue-live {
+  background: #2b2144;
+  border-color: #a78bfa;
+  color: #f3e8ff;
+}
+#hue-btn.hue-live::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a855f7;
+  box-shadow: 0 0 8px #c084fc;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+#hue-dialog {
+  width: min(540px, 94%);
+}
+.hue-subtitle {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.hue-status {
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: #131924;
+  color: var(--text);
+  font-size: 12.5px;
+  margin-bottom: 12px;
+}
+.hue-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.hue-row input {
+  flex: 1;
+}
+.hue-hint {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #594b2b;
+  background: #221d14;
+  color: #f3dfb8;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.hue-area-wrap {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.hue-preview-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: #0f141e;
+  margin: 12px 0;
+}
+.hue-preview-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.hue-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.hue-bulb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #ffffff33;
+  background: #242c3c;
+  transition: background 60ms linear;
+}
+.hue-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#hue-forget {
+  margin-left: auto;
+}
 @media (max-width: 660px) {
   .glass label[for='speed'] {
     display: none;

@@ -37,6 +37,7 @@ import { parseLyrics, activeLyric, lyricStyles, lyricSizes, lyricPositions } fro
 import { talk } from './talk.js';
 import { timeline } from './timeline.js';
 import { piano } from './roll.js';
+import { createHueSync } from './hue-sync.js';
 
 let song = fresh(true),
   assets = new Map(),
@@ -103,12 +104,19 @@ const player = new Transport(
   (e) => {
     sky.note(e);
     lanes.hit(e.track.id);
+    hueSync.onHit(e);
   },
   () => {
     if (videoRec?.active) stopVideoRecording();
     transport();
   },
 );
+const hueSync = createHueSync({
+  $,
+  getBpm: () => song.bpm || 128,
+  getWorldKey: () => matchWorldVisual(song.world).label.split(' · ')[0],
+  notice,
+});
 function stopVideoRecording() {
   if (!videoRec) return;
   const r = videoRec;
@@ -218,6 +226,7 @@ function transport() {
     .querySelector('path')
     .setAttribute('d', playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8Z');
   if (!playing) sky.clear();
+  hueSync.setPlaying(playing);
 }
 function pause() {
   player.pause();
@@ -399,6 +408,7 @@ function followSection(now) {
   ni = -1;
   sectionControls();
   applySectionDirector(selected(), { flash: true });
+  hueSync.onSectionChange(si);
   lanes?.highlight();
   if (!track()?.audio && !document.body.classList.contains('expanded')) editor(true);
 }
@@ -419,6 +429,7 @@ function frame() {
   $('level').style.width = Math.min(100, metrics.rms * 240) + '%';
   updateLyricOverlay(now);
   sky.draw(clock, player.playing, metrics, song.speed);
+  hueSync.tick(performance.now(), player.playing, metrics);
   if (videoRec?.active) {
     videoRec.drawFrame();
     $('rec-time').textContent = 'REC ' + time(videoRec.elapsed);
@@ -1308,4 +1319,5 @@ try {
 }
 render(true);
 transport();
+hueSync.wire();
 frame();

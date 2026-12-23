@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { extname, resolve } from 'node:path';
 import * as planner from './planner.mjs';
+import { createHueController } from './hue.mjs';
 
 const require = createRequire(import.meta.url);
 const three = resolve(require.resolve('three'), '..');
@@ -23,16 +24,28 @@ async function body(req, limit) {
 }
 
 // Tests can pass an ephemeral port (0) and a stand-in for speech and planning models.
-export function serve(port = 0, ai = planner) {
+export function serve(port = 0, ai = planner, hue = createHueController()) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('Invalid loopback port');
   const server = createServer(async (req, res) => {
     const path = req.url.split('?')[0],
       file = resolve(root, path === '/' ? 'index.html' : path.slice(1)),
       host = '127.0.0.1:' + server.address().port;
     if (req.headers.host !== host || !file.startsWith(root)) return res.writeHead(403).end();
+    if (req.method === 'GET' && path === '/api/hue/status') {
+      try {
+        const data = await hue.status();
+        return res
+          .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          .end(JSON.stringify(data));
+      } catch (error) {
+        return res
+          .writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          .end(JSON.stringify({ error: error.message }));
+      }
+    }
     if (req.method === 'POST') {
       if (req.headers.origin !== 'http://' + host) return res.writeHead(403).end();
-      return api(path, req, res, ai);
+      return api(path, req, res, ai, hue);
     }
     if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(403).end();
     try {
@@ -50,14 +63,49 @@ export function serve(port = 0, ai = planner) {
       res.writeHead(404).end();
     }
   });
-  server.on('close', () => ai.stop());
+  server.on('close', () => {
+    ai.stop();
+    hue.close?.();
+  });
   return server.listen(port, '127.0.0.1');
 }
 
-async function api(path, req, res, ai) {
+async function api(path, req, res, ai, hue) {
   const send = (status, data) =>
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
   try {
+    if (path === '/api/hue/discover') {
+      return send(200, await hue.discover());
+    }
+    if (path === '/api/hue/pair') {
+      const raw = await body(req, 10000);
+      const { bridgeIp } = raw.length ? JSON.parse(raw) : {};
+      return send(200, await hue.pair(bridgeIp));
+    }
+    if (path === '/api/hue/areas') {
+      return send(200, await hue.refreshAreas());
+    }
+    if (path === '/api/hue/start') {
+      const raw = await body(req, 10000);
+      const { areaId } = raw.length ? JSON.parse(raw) : {};
+      return send(200, await hue.startStream(areaId));
+    }
+    if (path === '/api/hue/stop') {
+      return send(200, await hue.stopStream());
+    }
+    if (path === '/api/hue/frame') {
+      const raw = await body(req, 16000);
+      const { channels } = raw.length ? JSON.parse(raw) : {};
+      return send(200, hue.sendFrame(channels));
+    }
+    if (path === '/api/hue/test') {
+      const raw = await body(req, 10000);
+      const { areaId } = raw.length ? JSON.parse(raw) : {};
+      return send(200, await hue.testWave(areaId));
+    }
+    if (path === '/api/hue/forget') {
+      return send(200, await hue.forget());
+    }
     if (path === '/api/warm') {
       ai.warm();
       return send(200, {});
@@ -103,6 +151,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const signal of ['SIGINT', 'SIGTERM'])
     process.on(signal, () => {
       planner.stop();
-      process.exit(0);
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 1500).unref();
     });
 }
