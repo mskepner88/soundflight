@@ -202,7 +202,7 @@ export class Flight {
     );
     group.add(screen);
     this.scene.add(group);
-    this.stageScreen = { group, tex, videoEl };
+    this.stageScreen = { group, tex, videoEl, lastTime: -1 };
   }
   loadSections() {
     const current = Math.floor(this.distance / span);
@@ -440,7 +440,11 @@ export class Flight {
       const pulse = 1 + (metrics.bass || 0) * 0.04;
       this.stageScreen.group.scale.setScalar(pulse);
       if (this.stageScreen.videoEl.readyState >= 2) {
-        this.stageScreen.tex.needsUpdate = true;
+        const vt = this.stageScreen.videoEl.currentTime;
+        if (vt !== this.stageScreen.lastTime) {
+          this.stageScreen.lastTime = vt;
+          this.stageScreen.tex.needsUpdate = true;
+        }
       }
     }
     this.air.draw(this.renderer, c, this.elapsed);
