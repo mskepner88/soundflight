@@ -4,6 +4,15 @@ const flyerTrailKeys = ['auto', 'stardust', 'rainbow', 'fire', 'neon', 'none'];
 const lyricStyleKeys = ['cinema', 'glow', 'karaoke'];
 const lyricSizeKeys = ['sm', 'md', 'lg'];
 const lyricPosKeys = ['bottom', 'center', 'top'];
+export const cameraPresets = [
+  ['', 'Keep camera'],
+  ['chase', 'Chase behind'],
+  ['orbit', 'Hero orbit'],
+  ['autopan', 'Auto pan 360°'],
+  ['low', 'Low sweep'],
+  ['high', 'High soar'],
+];
+const cameraPresetKeys = cameraPresets.map(([k]) => k).concat(['keep']);
 export const patches = {
   fm_rhodes: ['Rhodes', 'harmony', 4],
   disco_piano: ['Piano', 'harmony', 0],
@@ -335,15 +344,17 @@ export function validate(song) {
   }
   let count = 0;
   for (const s of song.sections) {
-    check(
-      id(s.id) &&
-        !ids.has(s.id) &&
-        name(s.name) &&
-        Number.isInteger(s.bars) &&
-        num(s.bars, 1, 64) &&
-        s.parts &&
-        Object.getPrototypeOf(s.parts) === Object.prototype,
-    );
+      check(
+        id(s.id) &&
+          !ids.has(s.id) &&
+          name(s.name) &&
+          Number.isInteger(s.bars) &&
+          num(s.bars, 1, 64) &&
+          s.parts &&
+          Object.getPrototypeOf(s.parts) === Object.prototype,
+      );
+      if (s.world !== undefined) check(typeof s.world === 'string' && s.world.length <= 400);
+      if (s.camera !== undefined) check(cameraPresetKeys.includes(s.camera));
     ids.add(s.id);
     for (const [k, notes] of Object.entries(s.parts)) {
       check(parts.has(k) && Array.isArray(notes));

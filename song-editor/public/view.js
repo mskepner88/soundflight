@@ -31,6 +31,8 @@ export function view() {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
     new ResizeObserver(() => renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)).observe(
       canvas,
     );
@@ -94,7 +96,7 @@ export function view() {
     syncResetBtn();
   });
   return {
-    change(text) {
+    change(text, { flash = false } = {}) {
       if (!renderer || text === worldName) return;
       const prevCam = world?.getCameraState();
       worldName = text;
@@ -104,6 +106,12 @@ export function view() {
       world = createWorld(renderer, d);
       if (flyerConfig) world.setFlyer(flyerConfig);
       if (prevCam) world.setCameraState(prevCam);
+      if (flash) world.flash(0.45);
+      syncResetBtn();
+    },
+    cameraPreset(mode) {
+      if (!world || !mode || mode === 'keep') return;
+      world.cameraPreset(mode);
       syncResetBtn();
     },
     flyer(config) {

@@ -1356,6 +1356,9 @@ export class FlyerActor {
     this.trailAcc = 0;
     this.trailStep = 0;
     this.pulseBoost = 0;
+    this.stuntTime = -1;
+    this.stuntCooldown = 3.5;
+    this.stuntDir = 1;
     this.pivot = new T.Vector3();
     if (!list.length) return;
 
@@ -1391,14 +1394,30 @@ export class FlyerActor {
     }
     if (!this.members.length) return;
 
-    // Shared 2-point studio key + rim light rig at squadron center (fast 60fps even with 10+ flyers!)
+    // Shared 3-point studio hero light rig (key + accent rim + soft front fill) so faces & dark hair read clearly day or night
     this.lightRig = new T.Group();
-    const keyLight = new T.PointLight(0xfff7eb, 7.5, 42, 1.15);
-    keyLight.position.set(5.5, 6.0, -7.0);
-    const rimLight = new T.PointLight(this.members[0].spec.accent, 5.0, 38, 1.25);
-    rimLight.position.set(-5.0, 3.8, 7.5);
-    this.lightRig.add(keyLight, rimLight);
+    this.keyLight = new T.PointLight(0xfff7eb, 8.5, 48, 1.1);
+    this.keyLight.position.set(5.5, 6.2, -7.2);
+    this.rimLight = new T.PointLight(this.members[0].spec.accent, 6.2, 42, 1.18);
+    this.rimLight.position.set(-5.2, 4.0, 7.8);
+    this.fillLight = new T.PointLight(0xdcd4ff, 4.2, 40, 1.25);
+    this.fillLight.position.set(-3.2, -1.8, -6.5);
+    this.lightRig.add(this.keyLight, this.rimLight, this.fillLight);
     this.scene.add(this.lightRig);
+
+    // Subtle energy-reactive superhero aura halo behind the squadron center
+    this.aura = new T.Sprite(
+      new T.SpriteMaterial({
+        map: this.map,
+        color: this.members[0].spec.accent,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        fog: false,
+      }),
+    );
+    this.scene.add(this.aura);
     this.root = { position: this.pivot };
   }
 
@@ -1485,6 +1504,28 @@ export class FlyerActor {
       sumY = 0,
       sumZ = 0;
 
+    // Expressive chorus stunt: smooth 360-deg heroic barrel roll on sustained high-energy drops
+    this.stuntCooldown = Math.max(0, this.stuntCooldown - dt);
+    if (playing && energy > 0.72 && this.stuntTime < 0 && this.stuntCooldown <= 0) {
+      this.stuntTime = 0;
+      this.stuntDir = -this.stuntDir;
+      this.stuntCooldown = 9.5;
+    }
+    let rollBonus = 0;
+    let climbBonus = 0;
+    if (this.stuntTime >= 0) {
+      this.stuntTime += dt;
+      const dur = 1.25;
+      if (this.stuntTime >= dur) {
+        this.stuntTime = -1;
+      } else {
+        const u = this.stuntTime / dur;
+        const ease = u * u * (3 - 2 * u);
+        rollBonus = this.stuntDir * ease * Math.PI * 2;
+        climbBonus = Math.sin(u * Math.PI) * 1.4;
+      }
+    }
+
     for (const m of this.members) {
       const slot = this.slotOffset(m.index, this.members.length, elapsed, form);
       const s = distance + baseLead + slot.dz;
@@ -1495,19 +1536,21 @@ export class FlyerActor {
         camY -
         (p.canyon ? 1.1 : 2.2) +
         slot.dy +
+        climbBonus +
         Math.sin(elapsed * 2.1 + m.phase) * 0.6 +
-        energy * 1.25;
+        energy * 1.35;
       const minGround = land.ground(x, s) + 2.2;
       const y = Math.max(minGround, hoverY);
 
       m.root.position.set(x, y, -s);
       m.root.rotation.y = Math.atan2(-(aheadX - x), 5) * 0.6;
-      m.root.rotation.z = T.MathUtils.clamp(
+      const baseRoll = T.MathUtils.clamp(
         -slope * 0.24 - (form === 'weave' ? Math.cos(elapsed * 1.15) * 0.35 : 0),
         -0.6,
         0.6,
       );
-      m.root.rotation.x = T.MathUtils.clamp(Math.cos(elapsed * 2.1 + m.phase) * 0.08 + energy * 0.12, -0.25, 0.32);
+      m.root.rotation.z = baseRoll + rollBonus;
+      m.root.rotation.x = T.MathUtils.clamp(Math.cos(elapsed * 2.1 + m.phase) * 0.08 + energy * 0.14 + climbBonus * 0.08, -0.25, 0.38);
       m.animatePart(elapsed + m.phase, energy);
 
       sumX += x;
@@ -1518,6 +1561,13 @@ export class FlyerActor {
     const n = this.members.length;
     this.pivot.set(sumX / n, sumY / n, sumZ / n);
     this.lightRig.position.copy(this.pivot);
+    if (this.rimLight) this.rimLight.intensity = 5.4 + energy * 5.2;
+    if (this.aura) {
+      this.aura.position.copy(this.pivot);
+      const auraScale = (3.4 + energy * 4.2) * (this.config.scale ?? 1);
+      this.aura.scale.setScalar(auraScale);
+      this.aura.material.opacity = playing ? T.MathUtils.clamp((energy - 0.18) * 0.62, 0.06, 0.48) : 0.08;
+    }
 
     // Emit shared budget of glowing world-space trail particles distributed across the squadron
     const maxTrails = Math.min(96, 40 + n * 8);
@@ -1587,6 +1637,11 @@ export class FlyerActor {
     if (this.lightRig) {
       this.lightRig.removeFromParent();
       this.lightRig = null;
+    }
+    if (this.aura) {
+      this.aura.material.dispose();
+      this.aura.removeFromParent();
+      this.aura = null;
     }
     this.root = null;
   }

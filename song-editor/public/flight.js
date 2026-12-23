@@ -3,6 +3,7 @@ import { landscape } from './landscape.js';
 import { atmosphere } from './atmosphere.js';
 import { terrain, span } from './terrain.js';
 import { FlyerActor } from './flyer.js';
+import { BloomPipeline } from './bloom.js';
 
 export const hues = {
   drums: '#ffab65',
@@ -53,8 +54,70 @@ export class Flight {
     this.slowFrames = 0;
     this.reduced = renderer.getPixelRatio() < 0.9;
     this.flyer = null;
+    this.bloom = new BloomPipeline(renderer);
+    this.flashLevel = 0;
+    this.stardust = this.initStardust();
     this.cam = { yaw: 0, pitch: 0, dist: 1, tYaw: 0, tPitch: 0, tDist: 1, autoPan: false, panPhase: 0, dragging: false };
     this.loadSections();
+  }
+  initStardust() {
+    const count = 84;
+    const positions = new Float32Array(count * 3);
+    const meta = [];
+    for (let i = 0; i < count; i++) {
+      const ox = (Math.random() - 0.5) * 84;
+      const oy = (Math.random() - 0.25) * 34;
+      const oz = Math.random() * 140;
+      meta.push({ ox, oy, oz });
+      positions[i * 3] = ox;
+      positions[i * 3 + 1] = oy;
+      positions[i * 3 + 2] = -oz;
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(positions, 3));
+    const mat = new T.PointsMaterial({
+      map: this.map,
+      color: this.p.night ? 0xc7b8ff : 0xfff0d4,
+      size: 1.35,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      fog: false,
+    });
+    const points = new T.Points(geo, mat);
+    points.frustumCulled = false;
+    this.scene.add(points);
+    return { points, geo, mat, positions, meta, count };
+  }
+  flash(amount = 0.42) {
+    this.flashLevel = Math.max(this.flashLevel, amount);
+  }
+  cameraPreset(mode) {
+    if (!mode || mode === 'keep') return;
+    if (mode === 'chase') {
+      this.cam.autoPan = false;
+      this.cam.tYaw = 0;
+      this.cam.tPitch = 0.04;
+      this.cam.tDist = 1;
+    } else if (mode === 'orbit') {
+      this.cam.autoPan = false;
+      this.cam.tYaw = 0.72;
+      this.cam.tPitch = 0.14;
+      this.cam.tDist = 0.92;
+    } else if (mode === 'autopan') {
+      this.cam.autoPan = true;
+    } else if (mode === 'low') {
+      this.cam.autoPan = false;
+      this.cam.tYaw = -0.35;
+      this.cam.tPitch = -0.22;
+      this.cam.tDist = 0.82;
+    } else if (mode === 'high') {
+      this.cam.autoPan = false;
+      this.cam.tYaw = 0.35;
+      this.cam.tPitch = 0.48;
+      this.cam.tDist = 1.25;
+    }
   }
   orbit(dYaw, dPitch) {
     this.cam.tYaw += dYaw;
@@ -313,9 +376,48 @@ export class Flight {
       return true;
     });
     this.air.draw(this.renderer, c, this.elapsed);
-    this.renderer.render(this.scene, c);
+    // Beat-reactive stardust / speed-lines rushing along the flight corridor
+    if (this.stardust) {
+      const sd = this.stardust;
+      const energy = (metrics.rms || 0) * 0.75 + (metrics.high || 0) * 0.45;
+      const rush = dt * (playing ? 26 + energy * 72 : 8);
+      for (let i = 0; i < sd.count; i++) {
+        const m = sd.meta[i];
+        m.oz -= rush;
+        if (m.oz < -8) {
+          m.oz += 148;
+          m.ox = (Math.random() - 0.5) * 84;
+          m.oy = (Math.random() - 0.25) * 34;
+        }
+        const zWorld = -(d + m.oz);
+        sd.positions[i * 3] = this.land.path(d + m.oz) + m.ox;
+        sd.positions[i * 3 + 1] = y + m.oy;
+        sd.positions[i * 3 + 2] = zWorld;
+      }
+      sd.geo.attributes.position.needsUpdate = true;
+      sd.mat.opacity = playing ? T.MathUtils.clamp(0.24 + energy * 0.65, 0.2, 0.92) : 0.22;
+      sd.mat.size = playing ? 1.15 + energy * 1.65 : 1.05;
+    }
+    this.flashLevel = Math.max(0, this.flashLevel - dt * 1.45);
+    if (!this.reduced && this.bloom) {
+      const bloomStrength = (this.p.night ? 0.52 : 0.34) + (metrics.rms || 0) * 0.32;
+      this.bloom.render(this.scene, c, {
+        strength: bloomStrength,
+        threshold: this.p.night ? 0.56 : 0.74,
+        flash: this.flashLevel,
+      });
+    } else {
+      this.renderer.render(this.scene, c);
+    }
   }
   dispose() {
+    this.bloom?.dispose();
+    if (this.stardust) {
+      this.stardust.geo.dispose();
+      this.stardust.mat.dispose();
+      this.stardust.points.removeFromParent();
+      this.stardust = null;
+    }
     this.flyer?.dispose();
     this.events.forEach((e) => this.releaseEvent(e));
     for (const group of this.chunks.values()) group.release();

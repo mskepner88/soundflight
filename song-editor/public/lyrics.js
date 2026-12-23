@@ -1,10 +1,10 @@
 // Pure parser and timeline matcher for Soundflight on-screen lyrics.
-// Supports both timestamped LRC ([mm:ss.xx] Line) and plain lyrics with [Section] tags.
+// Supports Enhanced LRC ([mm:ss.xx] <mm:ss.xx>word ...), standard LRC ([mm:ss.xx] Line), and plain lyrics.
 
 export const lyricStyles = [
   ['cinema', 'Cinema caption'],
   ['glow', 'Neon glow'],
-  ['karaoke', 'Karaoke sweep'],
+  ['karaoke', 'Karaoke word sweep'],
 ];
 
 export const lyricSizes = [
@@ -20,7 +20,48 @@ export const lyricPositions = [
 ];
 
 const lrcLineRe = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+const wordTagRe = /<(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?>\s*([^<]+)/g;
 const tagRe = /^\[([^\]]+)\]$/;
+
+function parseTs(min, sec, frac) {
+  return Number(min) * 60 + Number(sec) + (frac ? Number('0.' + frac) : 0);
+}
+
+function buildWords(rawText, start, end) {
+  const tagged = [];
+  let m;
+  wordTagRe.lastIndex = 0;
+  while ((m = wordTagRe.exec(rawText)) !== null) {
+    const t = parseTs(m[1], m[2], m[3]);
+    const piece = m[4].trim();
+    if (!piece) continue;
+    for (const w of piece.split(/\s+/)) {
+      if (w) tagged.push({ start: t, text: w });
+    }
+  }
+  if (tagged.length >= 2) {
+    const words = tagged.map((item, i) => ({
+      text: item.text,
+      start: item.start,
+      end: i + 1 < tagged.length ? Math.max(item.start + 0.06, tagged[i + 1].start) : Math.max(item.start + 0.12, end),
+    }));
+    return { text: words.map((w) => w.text).join(' '), words };
+  }
+
+  const clean = rawText.replace(/<\d{1,2}:\d{2}(?:\.\d{1,3})?>/g, '').trim();
+  if (!clean) return { text: '', words: [] };
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  const totalChars = tokens.reduce((acc, w) => acc + Math.max(2, w.length), 0) || 1;
+  const span = Math.max(0.25, end - start);
+  let cur = start;
+  const words = tokens.map((w) => {
+    const dur = (Math.max(2, w.length) / totalChars) * span;
+    const item = { text: w, start: cur, end: cur + dur };
+    cur += dur;
+    return item;
+  });
+  return { text: clean, words };
+}
 
 export function parseLyrics(raw = '', totalDuration = 165) {
   const lines = String(raw || '')
@@ -32,21 +73,17 @@ export function parseLyrics(raw = '', totalDuration = 165) {
   for (const line of lines) {
     const m = line.match(lrcLineRe);
     if (!m) continue;
-    const min = Number(m[1]);
-    const sec = Number(m[2]);
-    const frac = m[3] ? Number('0.' + m[3]) : 0;
-    const t = min * 60 + sec + frac;
-    const text = m[4].trim();
-    timed.push({ start: t, text });
+    timed.push({ start: parseTs(m[1], m[2], m[3]), raw: m[4].trim() });
   }
 
   if (timed.length >= 2) {
     timed.sort((a, b) => a.start - b.start);
-    return timed.map((item, i) => ({
-      start: item.start,
-      end: i + 1 < timed.length ? Math.max(item.start + 0.4, timed[i + 1].start) : Math.max(item.start + 4, totalDuration),
-      text: item.text,
-    }));
+    return timed.map((item, i) => {
+      const end =
+        i + 1 < timed.length ? Math.max(item.start + 0.4, timed[i + 1].start) : Math.max(item.start + 4, totalDuration);
+      const { text, words } = buildWords(item.raw, item.start, end);
+      return { start: item.start, end, text, words };
+    });
   }
 
   // Plain text mode: convert lines & section markers into clean paced cues
@@ -79,7 +116,8 @@ export function parseLyrics(raw = '', totalDuration = 165) {
   for (const tok of tokens) {
     const span = ((tok.pause || tok.weight) / totalWeight) * usable;
     if (tok.text) {
-      cues.push({ start: cur, end: cur + span, text: tok.text });
+      const { text, words } = buildWords(tok.text, cur, cur + span);
+      cues.push({ start: cur, end: cur + span, text, words });
     }
     cur += span;
   }
@@ -94,10 +132,22 @@ export function activeLyric(cues, now, offset = 0) {
     if (t >= c.start && t < c.end) {
       const next = cues[i + 1];
       const progress = Math.max(0, Math.min(1, (t - c.start) / Math.max(0.1, c.end - c.start)));
+      const words = c.words || [];
+      let wordIndex = -1;
+      let wordProgress = 0;
+      for (let w = 0; w < words.length; w++) {
+        if (t >= words[w].start) {
+          wordIndex = w;
+          wordProgress = Math.max(0, Math.min(1, (t - words[w].start) / Math.max(0.05, words[w].end - words[w].start)));
+        }
+      }
       return {
         text: c.text,
         next: next && next.start - c.end < 4 ? next.text : '',
         progress,
+        words,
+        wordIndex,
+        wordProgress,
       };
     }
   }

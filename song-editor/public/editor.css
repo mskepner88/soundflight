@@ -895,9 +895,32 @@ nav {
     0 0 18px rgba(167, 139, 250, 0.95),
     0 2px 10px rgba(0, 0, 0, 0.85);
 }
+.lyric-stage.style-karaoke {
+  background: rgba(10, 12, 24, 0.62);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 229, 153, 0.28);
+}
 .lyric-stage.style-karaoke .lyric-main {
-  color: #ffe599;
+  color: rgba(255, 255, 255, 0.45);
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.lyric-word {
+  display: inline-block;
+  margin-inline: 0.14em;
+  transition: color 0.1s ease, transform 0.12s ease, text-shadow 0.12s ease;
+}
+.lyric-word.done {
+  color: #ffe599;
+  text-shadow: 0 0 12px rgba(255, 214, 102, 0.55), 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+.lyric-word.active {
+  color: #ffffff;
+  transform: scale(1.06);
+  text-shadow: 0 0 18px rgba(255, 220, 120, 0.95), 0 0 28px rgba(167, 139, 250, 0.75), 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+#section-world,
+#section-camera {
+  max-width: 126px;
 }
 .lyric-main {
   font-weight: 700;

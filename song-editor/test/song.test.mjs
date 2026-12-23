@@ -307,4 +307,21 @@ test('flyer prompt parser and song.flyer validation support presets and custom d
   validate(s2);
   s2.lyrics.offset = 99;
   assert.throws(() => validate(s2));
+
+  // Enhanced LRC word-by-word karaoke sweep
+  const elrc = parseLyrics('[00:10.00] <00:10.00>Mommy <00:10.60>does <00:11.00>it <00:11.30>all\n[00:13.00] Always on call', 30);
+  assert.equal(elrc.length, 2);
+  assert.equal(elrc[0].text, 'Mommy does it all');
+  assert.equal(elrc[0].words.length, 4);
+  assert.equal(activeLyric(elrc, 10.7).wordIndex, 1);
+  assert.equal(activeLyric(elrc, 11.4).wordIndex, 3);
+  assert.equal(activeLyric(elrc, 13.5).words.length, 3);
+
+  // Director Mode section world & camera validation
+  const s3 = fixture();
+  s3.sections[0].world = 'A dense city of tall towers by a wide river at night';
+  s3.sections[0].camera = 'autopan';
+  validate(s3);
+  s3.sections[0].camera = 'invalid-cam';
+  assert.throws(() => validate(s3));
 });

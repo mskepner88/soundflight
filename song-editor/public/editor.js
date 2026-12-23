@@ -23,6 +23,7 @@ import {
   resolveVisual,
   resolveFlyer,
   resolveLyrics,
+  cameraPresets,
 } from './song.js';
 import { database, pack, openSong, decode } from './storage.js';
 import { Transport, output, safeName } from './engine.js';
@@ -363,12 +364,30 @@ function render(center = false) {
   if (center) rollHead?.((player.current - map.sections[si].sec) / map.spb, true);
 }
 function sectionControls() {
-  $('bars').value = selected().bars;
-  $('section-name').value = selected().name;
+  const sec = selected();
+  $('bars').value = sec.bars;
+  $('section-name').value = sec.name;
   $('previous').disabled = si === 0;
   $('next').disabled = si === song.sections.length - 1;
   $('delete-section').disabled = song.sections.length === 1;
   $('section-range').textContent = time(map.sections[si].sec) + ' – ' + time(map.sections[si].end);
+  const sw = $('section-world');
+  if (sw) {
+    const val = sec.world || '';
+    if (val && ![...sw.options].some((o) => o.value === val)) sw.add(new Option(val.slice(0, 26), val));
+    sw.value = val;
+  }
+  const sc = $('section-camera');
+  if (sc) sc.value = sec.camera || '';
+}
+function applySectionDirector(sec, { flash = true } = {}) {
+  if (!sec) return;
+  if (sec.world) {
+    sky.change(sec.world, { flash });
+    $('world').value = sec.world;
+    for (const b of $('worlds').children) b.setAttribute('aria-pressed', b.title === sec.world);
+  }
+  if (sec.camera) sky.cameraPreset(sec.camera);
 }
 // Keep the score and flight on the same transport. Updating the active section
 // must not seek, replace the ruler during a drag, or rebuild the audio graph.
@@ -378,6 +397,7 @@ function followSection(now) {
   si = index;
   ni = -1;
   sectionControls();
+  applySectionDirector(selected(), { flash: true });
   lanes?.highlight();
   if (!track()?.audio && !document.body.classList.contains('expanded')) editor(true);
 }
@@ -682,6 +702,37 @@ for (const [name, text] of presets) {
   b.title = text;
   $('worlds').append(b);
 }
+if ($('section-world')) {
+  $('section-world').replaceChildren(
+    new Option('Default world', ''),
+    ...presets.map(([label, text]) => new Option(label, text)),
+  );
+  $('section-world').onchange = (e) => {
+    const v = e.target.value;
+    change(
+      () => {
+        if (v) song.sections[si].world = v;
+        else delete song.sections[si].world;
+      },
+      { mix: true },
+    );
+    if (v) sky.change(v, { flash: true });
+  };
+}
+if ($('section-camera')) {
+  $('section-camera').replaceChildren(...cameraPresets.map(([k, label]) => new Option(label, k)));
+  $('section-camera').onchange = (e) => {
+    const v = e.target.value;
+    change(
+      () => {
+        if (v) song.sections[si].camera = v;
+        else delete song.sections[si].camera;
+      },
+      { mix: true },
+    );
+    if (v) sky.cameraPreset(v);
+  };
+}
 $('world-form').onsubmit = (e) => {
   e.preventDefault();
   change(() => (song.world = $('world').value.trim() || song.world), { mix: true });
@@ -770,7 +821,29 @@ function updateLyricOverlay(now) {
   }
   currentLyric = { ...hit, style: l.style, size: l.size, position: l.position };
   stage.hidden = false;
-  if ($('lyric-main').textContent !== hit.text) $('lyric-main').textContent = hit.text;
+  const mainEl = $('lyric-main');
+  if (l.style === 'karaoke' && hit.words?.length) {
+    const key = hit.text;
+    if (mainEl.dataset.key !== key) {
+      mainEl.dataset.key = key;
+      mainEl.replaceChildren(
+        ...hit.words.map((w) => {
+          const span = document.createElement('span');
+          span.className = 'lyric-word';
+          span.textContent = w.text;
+          return span;
+        }),
+      );
+    }
+    const spans = mainEl.children;
+    for (let i = 0; i < spans.length; i++) {
+      spans[i].classList.toggle('done', i < hit.wordIndex);
+      spans[i].classList.toggle('active', i === hit.wordIndex);
+    }
+  } else {
+    if (mainEl.dataset.key) delete mainEl.dataset.key;
+    if (mainEl.textContent !== hit.text) mainEl.textContent = hit.text;
+  }
   if ($('lyric-next').textContent !== (hit.next || '')) $('lyric-next').textContent = hit.next || '';
 }
 $('lyrics-btn').onclick = () => {

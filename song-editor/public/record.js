@@ -131,13 +131,13 @@ export function createVideoRecorder({
             ? Math.round(h * 0.5 - blockH * 0.35)
             : Math.round(h * 0.84 - blockH * 0.5);
 
-      if (lyr.style === 'cinema') {
+      if (lyr.style === 'cinema' || lyr.style === 'karaoke') {
         const widest = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width)));
         const bx = Math.round(w / 2 - widest / 2 - fontSize * 0.7);
         const by = Math.round(cy - lineH * 0.6);
         const bw = Math.round(widest + fontSize * 1.4);
         const bh = Math.round(blockH + fontSize * 0.55);
-        ctx.fillStyle = 'rgba(10, 14, 24, 0.62)';
+        ctx.fillStyle = lyr.style === 'karaoke' ? 'rgba(10, 12, 24, 0.66)' : 'rgba(10, 14, 24, 0.62)';
         ctx.beginPath();
         ctx.roundRect(bx, by, bw, bh, 16);
         ctx.fill();
@@ -151,11 +151,42 @@ export function createVideoRecorder({
         ctx.shadowBlur = 10;
       }
 
-      lines.forEach((line, idx) => {
-        const y = cy + idx * lineH;
-        ctx.fillStyle = lyr.style === 'karaoke' ? '#ffe599' : '#ffffff';
-        ctx.fillText(line, w / 2, y, maxW);
-      });
+      if (lyr.style === 'karaoke' && lyr.words?.length) {
+        let wordCursor = 0;
+        const spaceW = ctx.measureText(' ').width;
+        lines.forEach((line, idx) => {
+          const y = cy + idx * lineH;
+          const lineWords = line.split(/\s+/);
+          const totalW = ctx.measureText(line).width;
+          let x = w / 2 - Math.min(maxW, totalW) / 2;
+          ctx.textAlign = 'left';
+          for (const lw of lineWords) {
+            const wi = wordCursor++;
+            if (wi < lyr.wordIndex) {
+              ctx.fillStyle = '#ffe599';
+              ctx.shadowColor = 'rgba(255, 214, 102, 0.65)';
+              ctx.shadowBlur = 12;
+            } else if (wi === lyr.wordIndex) {
+              ctx.fillStyle = '#ffffff';
+              ctx.shadowColor = 'rgba(167, 139, 250, 0.95)';
+              ctx.shadowBlur = 20;
+            } else {
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+              ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+              ctx.shadowBlur = 6;
+            }
+            ctx.fillText(lw, x, y);
+            x += ctx.measureText(lw).width + spaceW;
+          }
+        });
+        ctx.textAlign = 'center';
+      } else {
+        lines.forEach((line, idx) => {
+          const y = cy + idx * lineH;
+          ctx.fillStyle = lyr.style === 'karaoke' ? '#ffe599' : '#ffffff';
+          ctx.fillText(line, w / 2, y, maxW);
+        });
+      }
 
       if (lyr.next) {
         ctx.shadowBlur = 6;
