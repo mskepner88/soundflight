@@ -1092,13 +1092,20 @@ export class FlyerActor {
   constructor(scene, glowTexture, config) {
     this.scene = scene;
     this.map = glowTexture;
-    this.config = config || { prompt: '', scale: 1, formation: 'center', trail: 'auto' };
-    this.spec = describeFlyer(this.config.prompt);
+    this.config = config || { prompt: '', prompts: [], scale: 1, formation: 'center', trail: 'auto' };
+    const list =
+      Array.isArray(this.config.prompts) && this.config.prompts.length
+        ? this.config.prompts
+        : this.config.prompt
+          ? [this.config.prompt]
+          : [];
+    this.members = [];
     this.trails = [];
     this.trailAcc = 0;
     this.trailStep = 0;
     this.pulseBoost = 0;
-    if (!this.spec) return;
+    this.pivot = new T.Vector3();
+    if (!list.length) return;
 
     const builders = {
       unicorn: buildUnicorn,
@@ -1112,95 +1119,153 @@ export class FlyerActor {
       butterfly: buildButterfly,
       ufo: buildUfo,
     };
-    const built = (builders[this.spec.kind] || buildHero)(this.spec);
-    this.root = built.root;
-    this.animatePart = built.animate;
 
-    // Dedicated local key + rim studio lights so sculpted contours pop crisply from all 360° angles.
-    const keyLight = new T.PointLight(0xfff7eb, 6.5, 16, 1.4);
-    keyLight.position.set(3.2, 3.6, -4.2);
-    const rimLight = new T.PointLight(this.spec.accent, 4.2, 14, 1.5);
-    rimLight.position.set(-3.0, 2.2, 3.8);
-    this.root.add(keyLight, rimLight);
+    const count = list.length;
+    for (let i = 0; i < count; i++) {
+      const spec = describeFlyer(list[i]);
+      if (!spec) continue;
+      const built = (builders[spec.kind] || buildHero)(spec);
+      const sc = spec.scale * (this.config.scale ?? 1) * (count >= 6 ? 0.9 : 1);
+      built.root.scale.setScalar(sc);
+      this.scene.add(built.root);
+      this.members.push({
+        spec,
+        root: built.root,
+        animatePart: built.animate,
+        index: i,
+        phase: i * 1.15,
+      });
+    }
+    if (!this.members.length) return;
 
-    const sc = this.spec.scale * (this.config.scale ?? 1);
-    this.root.scale.setScalar(sc);
-    this.scene.add(this.root);
+    // Shared 2-point studio key + rim light rig at squadron center (fast 60fps even with 10+ flyers!)
+    this.lightRig = new T.Group();
+    const keyLight = new T.PointLight(0xfff7eb, 7.5, 42, 1.15);
+    keyLight.position.set(5.5, 6.0, -7.0);
+    const rimLight = new T.PointLight(this.members[0].spec.accent, 5.0, 38, 1.25);
+    rimLight.position.set(-5.0, 3.8, 7.5);
+    this.lightRig.add(keyLight, rimLight);
+    this.scene.add(this.lightRig);
+    this.root = { position: this.pivot };
+  }
+
+  get count() {
+    return this.members.length;
   }
 
   pulse(strength = 0.5) {
     this.pulseBoost = Math.min(1, this.pulseBoost + strength * 0.45);
   }
 
-  trailColor() {
-    const mode = this.config.trail && this.config.trail !== 'auto' ? this.config.trail : this.spec.trail;
+  trailColor(spec) {
+    const mode = this.config.trail && this.config.trail !== 'auto' ? this.config.trail : spec.trail;
     if (mode === 'none') return null;
     if (mode === 'rainbow') return rainbowHex[this.trailStep++ % rainbowHex.length];
     if (mode === 'fire') return ['#ff5a1f', '#ff9f1c', '#ffe66d'][this.trailStep++ % 3];
-    if (mode === 'neon') return this.spec.accent;
-    return this.trailStep++ % 2 === 0 ? this.spec.accent : '#ffffff';
+    if (mode === 'neon') return spec.accent;
+    return this.trailStep++ % 2 === 0 ? spec.accent : '#ffffff';
+  }
+
+  slotOffset(i, count, elapsed) {
+    if (count === 1) return { dx: 0, dy: 0, dz: 0 };
+    if (count === 2) {
+      const side = i === 0 ? -1 : 1;
+      return { dx: side * 3.8, dy: side * 0.45, dz: i * 1.8 };
+    }
+    // Classic 3D V-formation / tiered sky squadron
+    if (i === 0) return { dx: 0, dy: 0.4, dz: -2.2 };
+    const row = Math.ceil(i / 2);
+    const side = i % 2 === 1 ? -1 : 1;
+    const dx = side * (row * 4.3 + Math.sin(elapsed * 0.9 + i) * 0.45);
+    const dy = (row % 2 === 1 ? -0.9 : 1.55) + Math.cos(elapsed * 1.1 + i * 1.3) * 0.4;
+    const dz = row * 4.4 - 2.0;
+    return { dx, dy, dz };
   }
 
   update({ dt, elapsed, distance, land, p, metrics, playing }) {
-    if (!this.root) return;
+    if (!this.members.length) return;
     this.pulseBoost = Math.max(0, this.pulseBoost - dt * 2.2);
     const energy = playing ? Math.min(1, (metrics?.rms || 0) * 3.2 + this.pulseBoost * 0.5) : 0.12;
     const form = this.config.formation || 'center';
-    const lead = 16;
-    const s = distance + lead;
-
-    let laneOffset = Math.sin(elapsed * 0.85) * 1.4;
-    if (form === 'left') laneOffset = -5.5 + Math.sin(elapsed * 0.9) * 0.8;
-    else if (form === 'right') laneOffset = 5.5 + Math.sin(elapsed * 0.9) * 0.8;
-    else if (form === 'weave') laneOffset = Math.sin(elapsed * 1.15) * 6.5;
-
-    const x = land.path(s) + laneOffset;
-    const aheadX = land.path(s + 5) + laneOffset;
-    const slope = aheadX - x;
+    const baseLead = 16 + Math.min(6, (this.members.length - 1) * 0.7);
     const camY = p.height + Math.sin(distance * 0.025) * 1.65 + Math.sin(distance * 0.009) * 1.4;
-    const hoverY = camY - (p.canyon ? 1.2 : 2.3) + Math.sin(elapsed * 2.2) * 0.65 + energy * 1.3;
-    const minGround = land.ground(x, s) + 2.2;
 
-    this.root.position.set(x, Math.max(minGround, hoverY), -s);
-    this.root.rotation.y = Math.atan2(-(aheadX - x), 5) * 0.6;
-    this.root.rotation.z = T.MathUtils.clamp(-slope * 0.24 - (form === 'weave' ? Math.cos(elapsed * 1.15) * 0.35 : 0), -0.6, 0.6);
-    this.root.rotation.x = T.MathUtils.clamp(Math.cos(elapsed * 2.2) * 0.08 + energy * 0.12, -0.25, 0.32);
+    let formDx = Math.sin(elapsed * 0.85) * 1.3;
+    if (form === 'left') formDx = -5.5 + Math.sin(elapsed * 0.9) * 0.8;
+    else if (form === 'right') formDx = 5.5 + Math.sin(elapsed * 0.9) * 0.8;
+    else if (form === 'weave') formDx = Math.sin(elapsed * 1.15) * 6.5;
 
-    this.animatePart(elapsed, energy);
+    let sumX = 0,
+      sumY = 0,
+      sumZ = 0;
 
-    const trailMode = this.config.trail && this.config.trail !== 'auto' ? this.config.trail : this.spec.trail;
-    if (trailMode !== 'none') {
-      this.trailAcc += dt;
-      const step = playing ? 0.045 : 0.09;
-      if (this.trailAcc >= step) {
-        this.trailAcc = 0;
-        const col = this.trailColor();
-        if (col) {
-          const sprite = new T.Sprite(
-            new T.SpriteMaterial({
-              map: this.map,
-              color: col,
-              transparent: true,
-              opacity: 0.82,
-              depthWrite: false,
-              blending: T.AdditiveBlending,
-              fog: false,
-            }),
-          );
-          const sc = (1.1 + energy * 1.5) * (this.config.scale ?? 1);
-          sprite.position.set(
-            this.root.position.x + (Math.random() - 0.5) * 0.65,
-            this.root.position.y + (Math.random() - 0.5) * 0.4,
-            this.root.position.z + 1.1,
-          );
-          sprite.scale.setScalar(sc);
-          this.scene.add(sprite);
-          this.trails.push({ sprite, age: 0, life: 0.72 + energy * 0.38, base: sc });
-          if (this.trails.length > 48) {
-            const old = this.trails.shift();
-            old.sprite.material.dispose();
-            old.sprite.removeFromParent();
-          }
+    for (const m of this.members) {
+      const slot = this.slotOffset(m.index, this.members.length, elapsed);
+      const s = distance + baseLead + slot.dz;
+      const x = land.path(s) + formDx + slot.dx;
+      const aheadX = land.path(s + 5) + formDx + slot.dx;
+      const slope = aheadX - x;
+      const hoverY =
+        camY -
+        (p.canyon ? 1.1 : 2.2) +
+        slot.dy +
+        Math.sin(elapsed * 2.1 + m.phase) * 0.6 +
+        energy * 1.25;
+      const minGround = land.ground(x, s) + 2.2;
+      const y = Math.max(minGround, hoverY);
+
+      m.root.position.set(x, y, -s);
+      m.root.rotation.y = Math.atan2(-(aheadX - x), 5) * 0.6;
+      m.root.rotation.z = T.MathUtils.clamp(
+        -slope * 0.24 - (form === 'weave' ? Math.cos(elapsed * 1.15) * 0.35 : 0),
+        -0.6,
+        0.6,
+      );
+      m.root.rotation.x = T.MathUtils.clamp(Math.cos(elapsed * 2.1 + m.phase) * 0.08 + energy * 0.12, -0.25, 0.32);
+      m.animatePart(elapsed + m.phase, energy);
+
+      sumX += x;
+      sumY += y;
+      sumZ += -s;
+    }
+
+    const n = this.members.length;
+    this.pivot.set(sumX / n, sumY / n, sumZ / n);
+    this.lightRig.position.copy(this.pivot);
+
+    // Emit shared budget of glowing world-space trail particles distributed across the squadron
+    const maxTrails = Math.min(96, 40 + n * 8);
+    this.trailAcc += dt;
+    const step = playing ? Math.max(0.025, 0.055 / Math.sqrt(n)) : Math.max(0.045, 0.095 / Math.sqrt(n));
+    if (this.trailAcc >= step) {
+      this.trailAcc = 0;
+      const m = this.members[this.trailStep % n];
+      const col = this.trailColor(m.spec);
+      if (col) {
+        const sprite = new T.Sprite(
+          new T.SpriteMaterial({
+            map: this.map,
+            color: col,
+            transparent: true,
+            opacity: 0.8,
+            depthWrite: false,
+            blending: T.AdditiveBlending,
+            fog: false,
+          }),
+        );
+        const sc = (1.05 + energy * 1.45) * (this.config.scale ?? 1);
+        sprite.position.set(
+          m.root.position.x + (Math.random() - 0.5) * 0.65,
+          m.root.position.y + (Math.random() - 0.5) * 0.4,
+          m.root.position.z + 1.1,
+        );
+        sprite.scale.setScalar(sc);
+        this.scene.add(sprite);
+        this.trails.push({ sprite, age: 0, life: 0.72 + energy * 0.36, base: sc });
+        if (this.trails.length > maxTrails) {
+          const old = this.trails.shift();
+          old.sprite.material.dispose();
+          old.sprite.removeFromParent();
         }
       }
     }
@@ -1225,12 +1290,18 @@ export class FlyerActor {
       tr.sprite.removeFromParent();
     }
     this.trails = [];
-    if (!this.root) return;
-    this.root.traverse((o) => {
-      o.geometry?.dispose();
-      o.material?.dispose();
-    });
-    this.root.removeFromParent();
+    for (const m of this.members) {
+      m.root.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.dispose();
+      });
+      m.root.removeFromParent();
+    }
+    this.members = [];
+    if (this.lightRig) {
+      this.lightRig.removeFromParent();
+      this.lightRig = null;
+    }
     this.root = null;
   }
 }

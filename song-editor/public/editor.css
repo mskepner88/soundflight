@@ -868,11 +868,21 @@ nav {
 #flyer-dialog {
   width: min(520px, 94%);
 }
+.flyer-bar {
+  margin: 4px 0 8px;
+  gap: 6px;
+}
 .flyer-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 12px 0 14px;
+  margin: 10px 0 14px;
+}
+.flyer-custom-chip {
+  background: #273244;
+  border-color: var(--gold);
+  color: var(--text);
+  font-size: 12px;
 }
 .flyer-chips button[aria-pressed='true'] {
   background: var(--gold);

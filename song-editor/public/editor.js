@@ -498,10 +498,20 @@ $('world-form').onsubmit = (e) => {
 };
 $('flyer-formation').replaceChildren(...flyerFormations.map(([k, name]) => new Option(name, k)));
 $('flyer-trail').replaceChildren(...flyerTrails.map(([k, name]) => new Option(name, k)));
+const allPresetPrompts = flyerPresets.filter(([, p]) => !!p).map(([, p]) => p);
+const presetSet = new Set(allPresetPrompts);
 function setFlyer(patch) {
   change(
     () => {
-      song.flyer = { ...resolveFlyer(song), ...patch };
+      const cur = resolveFlyer(song);
+      const next = { ...cur, ...patch };
+      if (patch.prompts !== undefined) {
+        next.prompts = patch.prompts.slice(0, 16);
+        next.prompt = next.prompts[0] || '';
+      } else if (patch.prompt !== undefined) {
+        next.prompts = patch.prompt ? [patch.prompt] : [];
+      }
+      song.flyer = next;
     },
     { mix: true },
   );
@@ -509,22 +519,50 @@ function setFlyer(patch) {
 function syncFlyer() {
   const f = resolveFlyer(song);
   sky.flyer(f);
-  const active = !!f.prompt.trim();
-  $('flyer-btn').classList.toggle('active', active);
-  $('flyer-prompt').value = f.prompt;
+  const count = f.prompts.length;
+  $('flyer-btn').classList.toggle('active', count > 0);
+  $('flyer-btn').textContent = count === 0 ? 'Flyer' : count === 1 ? 'Flyer (1)' : 'Flyers (' + count + ')';
+  $('flyer-count').textContent =
+    count === 0
+      ? 'Select one, many, or all flyers to soar together.'
+      : count === allPresetPrompts.length && f.prompts.every((p) => presetSet.has(p))
+        ? 'All ' + count + ' flyers active in formation'
+        : count + (count === 1 ? ' flyer active' : ' flyers active in formation');
   $('flyer-formation').value = f.formation;
   $('flyer-trail').value = f.trail;
   $('flyer-scale').value = f.scale;
   $('flyer-scale-val').textContent = Number(f.scale).toFixed(2) + 'x';
   for (const b of $('flyer-presets').children) {
-    b.setAttribute('aria-pressed', b.dataset.prompt === f.prompt);
+    const p = b.dataset.prompt;
+    b.setAttribute('aria-pressed', p ? f.prompts.includes(p) : count === 0);
   }
+  const customs = f.prompts.filter((p) => !presetSet.has(p));
+  const customWrap = $('flyer-custom-list');
+  customWrap.hidden = !customs.length;
+  customWrap.replaceChildren(
+    ...customs.map((p) => {
+      const chip = btn(p + ' ×', () => setFlyer({ prompts: f.prompts.filter((x) => x !== p) }), 'flyer-custom-chip');
+      chip.title = 'Remove ' + p;
+      return chip;
+    }),
+  );
 }
 for (const [name, prompt] of flyerPresets) {
-  const b = btn(name, () => setFlyer({ prompt }));
+  if (!prompt) continue;
+  const b = btn(name, () => {
+    const list = resolveFlyer(song).prompts;
+    const next = list.includes(prompt) ? list.filter((p) => p !== prompt) : [...list, prompt];
+    setFlyer({ prompts: next });
+  });
   b.dataset.prompt = prompt;
   $('flyer-presets').append(b);
 }
+$('flyer-all').onclick = () => {
+  const cur = resolveFlyer(song).prompts;
+  const extras = cur.filter((p) => !presetSet.has(p));
+  setFlyer({ prompts: [...allPresetPrompts, ...extras].slice(0, 16) });
+};
+$('flyer-clear').onclick = () => setFlyer({ prompts: [] });
 $('flyer-btn').onclick = () => {
   syncFlyer();
   $('flyer-dialog').showModal();
@@ -534,7 +572,11 @@ $('auto-pan').onclick = () => sky.autoPan();
 $('flyer-autopan').onchange = (e) => sky.autoPan(e.target.checked);
 $('flyer-form').onsubmit = (e) => {
   e.preventDefault();
-  setFlyer({ prompt: $('flyer-prompt').value.trim() });
+  const text = $('flyer-prompt').value.trim();
+  if (!text) return;
+  const list = resolveFlyer(song).prompts;
+  if (!list.includes(text)) setFlyer({ prompts: [...list, text] });
+  $('flyer-prompt').value = '';
 };
 $('flyer-formation').onchange = (e) => setFlyer({ formation: e.target.value });
 $('flyer-trail').onchange = (e) => setFlyer({ trail: e.target.value });

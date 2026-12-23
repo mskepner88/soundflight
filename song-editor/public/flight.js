@@ -83,7 +83,8 @@ export class Flight {
   }
   setFlyer(config) {
     this.flyer?.dispose();
-    this.flyer = config?.prompt ? new FlyerActor(this.scene, this.map, config) : null;
+    const hasAny = (Array.isArray(config?.prompts) && config.prompts.length > 0) || !!config?.prompt;
+    this.flyer = hasAny ? new FlyerActor(this.scene, this.map, config) : null;
   }
   loadSections() {
     const current = Math.floor(this.distance / span);
@@ -253,7 +254,8 @@ export class Flight {
     if (amount > 0.0005 && this.flyer?.root) {
       const blend = T.MathUtils.clamp(amount * 3.5, 0, 1);
       const pivot = this.flyer.root.position;
-      const r = 16 * this.cam.dist;
+      const spreadBoost = Math.min(14, Math.max(0, (this.flyer.count - 1) * 1.9));
+      const r = (16 + spreadBoost) * this.cam.dist;
       const elev = T.MathUtils.clamp(0.14 + this.cam.pitch, -0.78, 1.25);
       const az = this.cam.yaw;
       const ox = pivot.x + Math.sin(az) * Math.cos(elev) * r;

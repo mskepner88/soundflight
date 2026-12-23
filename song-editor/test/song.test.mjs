@@ -255,7 +255,13 @@ test('flyer prompt parser and song.flyer validation support presets and custom d
   assert.equal(dog.primary, '#f4f7ff');
 
   const s = fixture();
-  s.flyer = { prompt: 'White winged unicorn', scale: 1.2, formation: 'weave', trail: 'rainbow' };
+  s.flyer = {
+    prompt: 'White winged unicorn',
+    prompts: ['White winged unicorn', 'Orange tabby flying cat', 'Golden flying dog'],
+    scale: 1.2,
+    formation: 'weave',
+    trail: 'rainbow',
+  };
   validate(s);
   s.flyer.scale = 9;
   assert.throws(() => validate(s));

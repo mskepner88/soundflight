@@ -219,18 +219,24 @@
     </main>
     <dialog id="flyer-dialog">
       <form method="dialog"><button>Close</button></form>
-      <h2>Flying character</h2>
-      <p class="dim">Pick a preset or describe anything you want flying ahead of you in the sky.</p>
+      <h2>Flying characters</h2>
+      <div class="row flyer-bar">
+        <span id="flyer-count" class="dim">Click any presets to mix one, many, or all flyers at once.</span>
+        <div class="grow"></div>
+        <button type="button" id="flyer-all">All flyers</button>
+        <button type="button" id="flyer-clear">Clear</button>
+      </div>
       <div id="flyer-presets" class="flyer-chips"></div>
       <form id="flyer-form" class="flyer-form">
         <input
           id="flyer-prompt"
           maxlength="300"
-          placeholder="e.g. neon pink unicorn, Batman, golden phoenix, sky whale, flying red car…"
-          aria-label="Describe flying character"
+          placeholder="Add any custom flyer — e.g. neon pink unicorn, Batman, Krypto super dog…"
+          aria-label="Describe custom flying character"
         />
-        <button class="gold" type="submit">Fly</button>
+        <button class="gold" type="submit">+ Add</button>
       </form>
+      <div id="flyer-custom-list" class="flyer-chips" hidden></div>
       <div class="render-options flyer-options">
         <label
           >Formation

@@ -111,8 +111,15 @@ export function resolveVisual(track) {
 }
 export function resolveFlyer(song) {
   const f = song?.flyer || {};
+  let prompts = [];
+  if (Array.isArray(f.prompts)) {
+    prompts = f.prompts.filter((p) => typeof p === 'string' && p.trim()).map((p) => p.trim());
+  } else if (typeof f.prompt === 'string' && f.prompt.trim()) {
+    prompts = [f.prompt.trim()];
+  }
   return {
-    prompt: typeof f.prompt === 'string' ? f.prompt : '',
+    prompt: prompts[0] || '',
+    prompts,
     scale: Number.isFinite(f.scale) ? f.scale : 1,
     formation: flyerFormationKeys.includes(f.formation) ? f.formation : 'center',
     trail: flyerTrailKeys.includes(f.trail) ? f.trail : 'auto',
@@ -243,6 +250,10 @@ export function validate(song) {
     const f = song.flyer;
     check(f && typeof f === 'object' && Object.getPrototypeOf(f) === Object.prototype);
     if (f.prompt !== undefined) check(typeof f.prompt === 'string' && f.prompt.length <= 300);
+    if (f.prompts !== undefined) {
+      check(Array.isArray(f.prompts) && f.prompts.length <= 16);
+      for (const p of f.prompts) check(typeof p === 'string' && p.length <= 300);
+    }
     if (f.scale !== undefined) check(num(f.scale, 0.4, 2.5));
     if (f.formation !== undefined) check(flyerFormationKeys.includes(f.formation));
     if (f.trail !== undefined) check(flyerTrailKeys.includes(f.trail));
