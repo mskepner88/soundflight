@@ -275,7 +275,7 @@ export function validate(song) {
     check(f && typeof f === 'object' && Object.getPrototypeOf(f) === Object.prototype);
     if (f.prompt !== undefined) check(typeof f.prompt === 'string' && f.prompt.length <= 300);
     if (f.prompts !== undefined) {
-      check(Array.isArray(f.prompts) && f.prompts.length <= 16);
+      check(Array.isArray(f.prompts) && f.prompts.length <= 24);
       for (const p of f.prompts) check(typeof p === 'string' && p.length <= 300);
     }
     if (f.scale !== undefined) check(num(f.scale, 0.4, 2.5));

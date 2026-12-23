@@ -6,6 +6,9 @@ export const flyerPresets = [
   ['Girl', 'Girl with medium brown hair flying in a purple adventure cape'],
   ['Boy', 'Small boy with longer blonde hair flying in a blue star suit and red cape'],
   ['Unicorn', 'White winged unicorn with rainbow mane and stardust trail'],
+  ['Goku', 'Goku Super Saiyan with golden spiky hair, orange and blue gi, and golden ki aura'],
+  ['Mewtwo', 'Mewtwo psychic floating sleek lavender humanoid with purple tail and glowing psychic orb'],
+  ['Thor', 'Thor god of thunder with winged silver helmet, crimson cape, Mjolnir hammer, and blue lightning'],
   ['Caped Hero', 'Caped superhero in royal blue suit with flowing crimson cape and gold emblem'],
   ['Flying Cat', 'Orange tabby flying cat with flowing crimson cape and stardust trail'],
   ['Flying Dog', 'Golden flying dog with flowing crimson cape and stardust trail'],
@@ -76,7 +79,10 @@ export function describeFlyer(raw = '') {
   const s = text.toLowerCase();
 
   let kind = 'hero';
-  if (/\b(kid|child|girl|boy|toddler|princess|prince|explorer)\b/.test(s)) kind = 'kid';
+  if (/\b(goku|saiyan|super ?saiyan|vegeta|gohan|dbz|kamehameha)\b/.test(s)) kind = 'saiyan';
+  else if (/\b(mewtwo|mew|psychic|telekinetic|esper)\b/.test(s)) kind = 'psychic';
+  else if (/\b(thor|mjolnir|asgard|asgardian|thunder ?god|stormbreaker)\b/.test(s)) kind = 'thunder';
+  else if (/\b(kid|child|girl|boy|toddler|princess|prince|explorer)\b/.test(s)) kind = 'kid';
   else if (/\b(cat|kitty|kitten|feline|tabby|nyan|panther|cheetah|leopard|lion|tiger|lynx)\b/.test(s)) kind = 'cat';
   else if (/\b(dog|puppy|pup|doggy|canine|hound|corgi|husky|retriever|beagle|labrador|poodle|bulldog|krypto|wolf|fox|shiba)\b/.test(s))
     kind = 'dog';
@@ -103,6 +109,9 @@ export function describeFlyer(raw = '') {
   const ice = /\b(ice|frost|frozen|snow|glacier|crystal)\b/.test(s);
 
   const defaults = {
+    saiyan: { primary: '#f46a1f', secondary: '#1d4ed8', accent: '#ffd84d', trail: 'fire' },
+    psychic: { primary: '#e4dff2', secondary: '#7e3af2', accent: '#e879f9', trail: 'neon' },
+    thunder: { primary: '#334155', secondary: '#c81e2b', accent: '#38e8ff', trail: 'neon' },
     kid: { primary: '#a855f7', secondary: '#f472b6', accent: '#fde047', trail: 'stardust' },
     unicorn: { primary: '#f4f7ff', secondary: '#fbbf24', accent: '#f472b6', trail: 'rainbow' },
     hero: { primary: '#2563eb', secondary: '#dc2626', accent: '#fbbf24', trail: 'stardust' },
@@ -117,9 +126,10 @@ export function describeFlyer(raw = '') {
   }[kind];
 
   const cols = extractColors(s);
-  let primary = cols[0] || defaults.primary;
-  let secondary = cols[1] || defaults.secondary;
-  let accent = cols[2] || defaults.accent;
+  const preserveCanonical = ['saiyan', 'psychic', 'thunder'].includes(kind);
+  let primary = (!preserveCanonical && cols[0]) || defaults.primary;
+  let secondary = (!preserveCanonical && cols[1]) || defaults.secondary;
+  let accent = (!preserveCanonical && cols[2]) || defaults.accent;
 
   // Named heroic/fantasy templates when explicit colors are omitted
   if (kind === 'hero') {

@@ -1340,6 +1340,496 @@ function buildUfo(spec) {
   };
 }
 
+function buildSaiyan(spec) {
+  const root = new T.Group();
+  const body = new T.Group();
+  root.add(body);
+
+  const giMat = mat(spec.primary || '#f46a1f', { emissive: '#ff7a1a', emissiveIntensity: 0.16, roughness: 0.42, metalness: 0.08 });
+  const blueMat = mat(spec.secondary || '#1d4ed8', { emissive: '#1e40af', emissiveIntensity: 0.18, roughness: 0.38, metalness: 0.12 });
+  const goldHairMat = mat(spec.accent || '#ffd84d', { emissive: '#ffcf33', emissiveIntensity: 0.72, roughness: 0.22, metalness: 0.32 });
+  const skinMat = mat('#f3c49b', { roughness: 0.44, metalness: 0.04 });
+  const eyeMat = mat('#2dd4bf', { emissive: '#2dd4bf', emissiveIntensity: 0.9, roughness: 0.15 });
+  const goldTrimMat = mat('#fde047', { emissive: '#fbbf24', emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.5 });
+
+  // Muscular martial-arts torso in orange gi + blue undershirt collar
+  const torsoPts = [
+    new T.Vector2(0.01, -0.56),
+    new T.Vector2(0.4, -0.42),
+    new T.Vector2(0.43, -0.15),
+    new T.Vector2(0.32, 0.25),
+    new T.Vector2(0.35, 0.52),
+    new T.Vector2(0.01, 0.58),
+  ];
+  const torso = new T.Mesh(new T.LatheGeometry(torsoPts, 16), giMat);
+  torso.rotation.x = Math.PI / 2;
+  torso.scale.set(1.06, 1, 0.72);
+  body.add(torso);
+
+  // Blue undershirt chest V & shoulder straps
+  const under = new T.Mesh(new T.CylinderGeometry(0.3, 0.26, 0.45, 14), blueMat);
+  under.rotation.x = Math.PI / 2;
+  under.position.set(0, 0.05, -0.26);
+  under.scale.set(1.02, 1, 0.72);
+  body.add(under);
+
+  // Tied blue obi sash + two fluttering sash tails
+  const sash = new T.Mesh(new T.TorusGeometry(0.31, 0.075, 10, 20), blueMat);
+  sash.position.set(0, 0, 0.28);
+  sash.scale.set(1.04, 0.75, 1);
+  body.add(sash);
+  const sashTails = [];
+  for (const sx of [-0.12, 0.12]) {
+    const piv = new T.Group();
+    piv.position.set(sx, -0.12, 0.34);
+    const tail = new T.Mesh(new T.BoxGeometry(0.11, 0.035, 0.78), blueMat);
+    tail.position.set(0, 0, 0.39);
+    piv.add(tail);
+    body.add(piv);
+    sashTails.push({ piv, sx });
+  }
+
+  // Head + determined Super Saiyan face + iconic 15-spike golden hair crown
+  const headGroup = new T.Group();
+  headGroup.position.set(0, 0.14, -0.78);
+  const head = new T.Mesh(new T.SphereGeometry(0.31, 18, 16), skinMat);
+  head.scale.set(0.95, 1.0, 1.02);
+  headGroup.add(head);
+
+  // Sharp Super Saiyan teal eyes + golden brows
+  for (const s of [-1, 1]) {
+    const eye = new T.Mesh(new T.SphereGeometry(0.044, 8, 8), eyeMat);
+    eye.position.set(s * 0.11, 0.02, -0.28);
+    eye.scale.set(1.25, 0.72, 0.5);
+    headGroup.add(eye);
+    const brow = new T.Mesh(new T.BoxGeometry(0.12, 0.028, 0.04), goldHairMat);
+    brow.position.set(s * 0.11, 0.085, -0.28);
+    brow.rotation.z = s * -0.22;
+    headGroup.add(brow);
+  }
+
+  // Layered multi-spike golden Super Saiyan hair flaring upward and back
+  const spikeSpecs = [
+    [0, 0.34, -0.02, -0.35, 0, 0, 0.14, 0.62],
+    [-0.14, 0.32, -0.05, -0.28, 0, 0.32, 0.13, 0.56],
+    [0.14, 0.32, -0.05, -0.28, 0, -0.32, 0.13, 0.56],
+    [-0.24, 0.24, 0.02, -0.45, 0, 0.62, 0.12, 0.52],
+    [0.24, 0.24, 0.02, -0.45, 0, -0.62, 0.12, 0.52],
+    [0, 0.26, 0.16, -0.95, 0, 0, 0.15, 0.64],
+    [-0.18, 0.22, 0.16, -0.88, 0, 0.42, 0.13, 0.56],
+    [0.18, 0.22, 0.16, -0.88, 0, -0.42, 0.13, 0.56],
+    [-0.28, 0.1, 0.14, -0.92, 0, 0.85, 0.11, 0.48],
+    [0.28, 0.1, 0.14, -0.92, 0, -0.85, 0.11, 0.48],
+    [0, 0.12, 0.24, -1.32, 0, 0, 0.14, 0.58],
+    [-0.14, 0.08, 0.22, -1.25, 0, 0.35, 0.12, 0.5],
+    [0.14, 0.08, 0.22, -1.25, 0, -0.35, 0.12, 0.5],
+    [-0.12, 0.18, -0.22, 0.42, 0, 0.25, 0.07, 0.26],
+    [0.12, 0.18, -0.22, 0.42, 0, -0.25, 0.07, 0.26],
+  ];
+  const hairSpikes = new T.Group();
+  for (const [x, y, z, rx, ry, rz, rad, len] of spikeSpecs) {
+    const spike = new T.Mesh(new T.ConeGeometry(rad, len, 6), goldHairMat);
+    spike.position.set(x, y, z);
+    spike.rotation.set(rx, ry, rz);
+    hairSpikes.add(spike);
+  }
+  headGroup.add(hairSpikes);
+  body.add(headGroup);
+
+  // Arms: right fist soaring forward, left fist pulled back in martial-arts flight pose
+  const rArm = new T.Group();
+  rArm.position.set(0.42, 0.02, -0.34);
+  const rUpper = new T.Mesh(new T.CapsuleGeometry(0.11, 0.58, 6, 12), skinMat);
+  rUpper.rotation.x = Math.PI / 2;
+  rUpper.position.set(0.02, 0.02, -0.36);
+  const rBand = new T.Mesh(new T.CylinderGeometry(0.118, 0.112, 0.2, 12), blueMat);
+  rBand.rotation.x = Math.PI / 2;
+  rBand.position.set(0.02, 0.02, -0.62);
+  const rFist = new T.Mesh(new T.SphereGeometry(0.125, 10, 10), skinMat);
+  rFist.position.set(0.02, 0.02, -0.8);
+  rArm.add(rUpper, rBand, rFist);
+  body.add(rArm);
+
+  const lArm = new T.Group();
+  lArm.position.set(-0.42, 0.0, -0.28);
+  const lUpper = new T.Mesh(new T.CapsuleGeometry(0.11, 0.48, 6, 12), skinMat);
+  lUpper.rotation.x = Math.PI / 2 + 0.35;
+  lUpper.position.set(-0.1, -0.08, 0.18);
+  const lBand = new T.Mesh(new T.CylinderGeometry(0.116, 0.11, 0.18, 12), blueMat);
+  lBand.rotation.x = Math.PI / 2 + 0.35;
+  lBand.position.set(-0.14, -0.14, 0.38);
+  const lFist = new T.Mesh(new T.SphereGeometry(0.12, 10, 10), skinMat);
+  lFist.position.set(-0.16, -0.18, 0.52);
+  lArm.add(lUpper, lBand, lFist);
+  body.add(lArm);
+
+  // Baggy orange gi pants + blue boots with gold tie stripes
+  const legs = [];
+  for (const [sx, bent] of [
+    [-0.17, 0.25],
+    [0.17, 0],
+  ]) {
+    const lg = new T.Group();
+    lg.position.set(sx, -0.04, 0.52);
+    const thigh = new T.Mesh(new T.CapsuleGeometry(0.145, 0.56, 6, 12), giMat);
+    thigh.rotation.x = Math.PI / 2 + bent * 0.4;
+    thigh.position.set(0, -bent * 0.1, 0.32);
+    const boot = new T.Mesh(new T.CapsuleGeometry(0.115, 0.46, 6, 12), blueMat);
+    boot.rotation.x = Math.PI / 2 - bent * 0.2;
+    boot.position.set(0, -bent * 0.22, 0.84);
+    const stripe = new T.Mesh(new T.TorusGeometry(0.115, 0.022, 8, 14), goldTrimMat);
+    stripe.position.set(0, -bent * 0.2, 0.68);
+    lg.add(thigh, boot, stripe);
+    body.add(lg);
+    legs.push({ lg, sx });
+  }
+
+  // Translucent pulsing Super Saiyan golden ki aura shell + orbiting ki flame spikes
+  const auraShell = new T.Mesh(
+    new T.SphereGeometry(1.15, 16, 14),
+    new T.MeshBasicMaterial({
+      color: '#ffd84d',
+      transparent: true,
+      opacity: 0.18,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.BackSide,
+    }),
+  );
+  auraShell.scale.set(0.85, 0.78, 1.45);
+  body.add(auraShell);
+
+  const kiSparks = [];
+  for (let i = 0; i < 8; i++) {
+    const sp = new T.Mesh(
+      new T.ConeGeometry(0.055, 0.42, 5),
+      new T.MeshBasicMaterial({ color: '#fff199', transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false }),
+    );
+    sp.rotation.x = -Math.PI / 2;
+    body.add(sp);
+    kiSparks.push({ sp, a: (i / 8) * Math.PI * 2, r: 0.68 + (i % 3) * 0.18 });
+  }
+
+  return {
+    root,
+    animate(t, energy) {
+      hairSpikes.scale.setScalar(1 + energy * 0.08 + Math.sin(t * 14) * 0.02);
+      auraShell.scale.set(0.82 + energy * 0.26, 0.74 + energy * 0.22, 1.4 + energy * 0.35);
+      auraShell.material.opacity = 0.14 + energy * 0.22 + Math.sin(t * 12) * 0.04;
+      for (const { piv, sx } of sashTails) {
+        piv.rotation.y = Math.sin(t * 9 + sx * 5) * 0.28;
+        piv.rotation.x = Math.cos(t * 7.5 + sx * 4) * 0.16;
+      }
+      for (const { lg, sx } of legs) lg.rotation.x = Math.sin(t * 3.5 + sx * 4) * 0.06;
+      for (const k of kiSparks) {
+        const ang = k.a + t * (3.2 + energy * 4);
+        k.sp.position.set(Math.cos(ang) * k.r, Math.sin(ang) * k.r * 0.65, -0.4 + ((t * 4 + k.a) % 1.9));
+        k.sp.material.opacity = 0.45 + energy * 0.5;
+      }
+    },
+  };
+}
+
+function buildPsychic(spec) {
+  const root = new T.Group();
+  const body = new T.Group();
+  root.add(body);
+
+  const paleMat = mat(spec.primary || '#e4dff2', { emissive: '#c4b5fd', emissiveIntensity: 0.14, roughness: 0.26, metalness: 0.14 });
+  const purpleMat = mat(spec.secondary || '#7e3af2', { emissive: '#6d28d9', emissiveIntensity: 0.28, roughness: 0.28, metalness: 0.16 });
+  const orbMat = mat(spec.accent || '#e879f9', { emissive: '#d946ef', emissiveIntensity: 1.0, roughness: 0.1, metalness: 0.2 });
+  const eyeMat = mat('#c084fc', { emissive: '#a855f7', emissiveIntensity: 0.95 });
+
+  // Sleek lavender chest + sculpted armor-like pectoral contour
+  const chest = new T.Mesh(new T.SphereGeometry(0.36, 18, 16), paleMat);
+  chest.scale.set(1.02, 0.84, 1.18);
+  chest.position.set(0, 0.06, -0.22);
+  body.add(chest);
+
+  const waist = new T.Mesh(new T.CylinderGeometry(0.18, 0.26, 0.42, 14), paleMat);
+  waist.rotation.x = Math.PI / 2;
+  waist.position.set(0, 0.02, 0.12);
+  body.add(waist);
+
+  // Iconic royal-purple lower torso & abdomen
+  const belly = new T.Mesh(new T.SphereGeometry(0.32, 16, 14), purpleMat);
+  belly.scale.set(0.96, 0.92, 1.15);
+  belly.position.set(0, -0.02, 0.42);
+  body.add(belly);
+
+  // Sculpted feline-psychic head + twin upright rounded horns/ears + rear neck tube ridge
+  const headGroup = new T.Group();
+  headGroup.position.set(0, 0.24, -0.74);
+  const cranium = new T.Mesh(new T.SphereGeometry(0.28, 18, 16), paleMat);
+  cranium.scale.set(0.9, 0.96, 1.14);
+  headGroup.add(cranium);
+  const muzzle = new T.Mesh(new T.SphereGeometry(0.17, 14, 12), paleMat);
+  muzzle.position.set(0, -0.06, -0.2);
+  muzzle.scale.set(0.95, 0.72, 0.9);
+  headGroup.add(muzzle);
+
+  // Twin rounded psychic ears/horns
+  for (const s of [-1, 1]) {
+    const ear = new T.Mesh(new T.CapsuleGeometry(0.055, 0.24, 6, 10), paleMat);
+    ear.position.set(s * 0.14, 0.26, 0.02);
+    ear.rotation.z = s * -0.24;
+    ear.rotation.x = -0.18;
+    headGroup.add(ear);
+    const eye = new T.Mesh(new T.SphereGeometry(0.048, 8, 8), eyeMat);
+    eye.position.set(s * 0.11, 0.03, -0.24);
+    eye.scale.set(1.25, 0.72, 0.55);
+    headGroup.add(eye);
+  }
+
+  // Iconic rear psychic neck tube curving from skull back to upper spine
+  const tubeCurve = new T.CatmullRomCurve3([
+    new T.Vector3(0, 0.08, 0.22),
+    new T.Vector3(0, 0.02, 0.42),
+    new T.Vector3(0, -0.14, 0.46),
+  ]);
+  const neckTube = new T.Mesh(new T.TubeGeometry(tubeCurve, 12, 0.055, 8, false), paleMat);
+  headGroup.add(neckTube);
+  body.add(headGroup);
+
+  // Slender psychic arms reaching forward channeling an orbiting Shadow Ball
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const piv = new T.Group();
+    piv.position.set(s * 0.34, 0.04, -0.3);
+    const arm = new T.Mesh(new T.CapsuleGeometry(0.075, 0.62, 6, 12), paleMat);
+    arm.rotation.x = Math.PI / 2;
+    arm.rotation.z = s * 0.18;
+    arm.position.set(s * -0.04, -0.02, -0.34);
+    const hand = new T.Mesh(new T.SphereGeometry(0.095, 10, 10), paleMat);
+    hand.position.set(s * -0.08, -0.02, -0.7);
+    piv.add(arm, hand);
+    body.add(piv);
+    arms.push({ piv, s });
+  }
+
+  // Sculpted muscular lavender thighs tapering to sleek psychic feet
+  for (const s of [-1, 1]) {
+    const thigh = new T.Mesh(new T.SphereGeometry(0.2, 14, 12), paleMat);
+    thigh.scale.set(0.88, 0.85, 1.55);
+    thigh.position.set(s * 0.24, -0.08, 0.66);
+    const shin = new T.Mesh(new T.CapsuleGeometry(0.085, 0.48, 6, 10), paleMat);
+    shin.rotation.x = Math.PI / 2 + 0.25;
+    shin.position.set(s * 0.22, -0.2, 1.06);
+    body.add(thigh, shin);
+  }
+
+  // Iconic long articulated purple tail with rounded tip
+  const tailSegs = [];
+  let parent = body;
+  for (let i = 0; i < 10; i++) {
+    const seg = new T.Group();
+    seg.position.set(0, i === 0 ? -0.14 : 0, i === 0 ? 0.62 : 0.28);
+    const r = i === 9 ? 0.13 : 0.12 - i * 0.006;
+    const mesh = new T.Mesh(
+      i === 9 ? new T.SphereGeometry(r, 12, 12) : new T.CapsuleGeometry(r, 0.24, 6, 10),
+      purpleMat,
+    );
+    if (i < 9) mesh.rotation.x = Math.PI / 2;
+    mesh.position.z = 0.14;
+    seg.add(mesh);
+    parent.add(seg);
+    tailSegs.push(seg);
+    parent = seg;
+  }
+
+  // Glowing Shadow Ball energy sphere hovering in front of hands + spinning psychic rings
+  const psiOrb = new T.Mesh(new T.SphereGeometry(0.24, 16, 16), orbMat);
+  psiOrb.position.set(0, 0.02, -1.24);
+  body.add(psiOrb);
+
+  const psiRing = new T.Mesh(
+    new T.TorusGeometry(0.86, 0.028, 8, 36),
+    new T.MeshBasicMaterial({ color: '#e879f9', transparent: true, opacity: 0.62, blending: T.AdditiveBlending, depthWrite: false }),
+  );
+  psiRing.position.set(0, 0.02, -0.15);
+  body.add(psiRing);
+
+  return {
+    root,
+    animate(t, energy) {
+      const orbScale = 0.85 + energy * 0.72 + Math.sin(t * 9) * 0.1;
+      psiOrb.scale.setScalar(orbScale);
+      psiOrb.position.y = 0.02 + Math.sin(t * 5.2) * 0.08;
+      psiRing.rotation.z = t * 2.2;
+      psiRing.rotation.x = Math.sin(t * 1.4) * 0.55;
+      psiRing.scale.setScalar(0.95 + energy * 0.35);
+      for (const { piv, s } of arms) piv.rotation.y = s * (0.08 + Math.sin(t * 4.5) * 0.08);
+      for (let i = 0; i < tailSegs.length; i++) {
+        tailSegs[i].rotation.y = Math.sin(t * 4.8 - i * 0.45) * 0.2;
+        tailSegs[i].rotation.x = Math.cos(t * 3.4 - i * 0.38) * 0.12 + (i === 0 ? 0.18 : 0);
+      }
+    },
+  };
+}
+
+function buildThunder(spec) {
+  const root = new T.Group();
+  const body = new T.Group();
+  root.add(body);
+
+  const armorMat = mat(spec.primary || '#334155', { emissive: '#1e293b', emissiveIntensity: 0.18, roughness: 0.26, metalness: 0.62 });
+  const silverMat = mat('#dce4f0', { emissive: '#94a3b8', emissiveIntensity: 0.24, roughness: 0.18, metalness: 0.85 });
+  const skinMat = mat('#f3c6a2', { roughness: 0.44, metalness: 0.04 });
+  const hairMat = mat('#f4d26a', { emissive: '#ca8a04', emissiveIntensity: 0.12, roughness: 0.4 });
+  const boltMat = mat(spec.accent || '#38e8ff', { emissive: '#38e8ff', emissiveIntensity: 1.0, roughness: 0.1 });
+  const leatherMat = mat('#6b3f23', { roughness: 0.68, metalness: 0.08 });
+
+  // Broad-shouldered Asgardian plated armor torso
+  const torsoPts = [
+    new T.Vector2(0.01, -0.6),
+    new T.Vector2(0.46, -0.44),
+    new T.Vector2(0.48, -0.16),
+    new T.Vector2(0.35, 0.26),
+    new T.Vector2(0.38, 0.54),
+    new T.Vector2(0.01, 0.6),
+  ];
+  const torso = new T.Mesh(new T.LatheGeometry(torsoPts, 16), armorMat);
+  torso.rotation.x = Math.PI / 2;
+  torso.scale.set(1.12, 1, 0.74);
+  body.add(torso);
+
+  // Iconic 6 metallic silver circular chest discs
+  for (const sx of [-0.18, 0.18]) {
+    for (const pz of [-0.28, -0.06, 0.16]) {
+      const disc = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.04, 14), silverMat);
+      disc.position.set(sx, -0.29, pz);
+      body.add(disc);
+      const topDisc = disc.clone();
+      topDisc.position.set(sx, 0.29, pz);
+      body.add(topDisc);
+    }
+  }
+
+  // Head + golden blonde hair + short beard + winged silver Norse helmet
+  const headGroup = new T.Group();
+  headGroup.position.set(0, 0.15, -0.82);
+  const head = new T.Mesh(new T.SphereGeometry(0.31, 18, 16), skinMat);
+  headGroup.add(head);
+
+  const beard = new T.Mesh(new T.SphereGeometry(0.24, 14, 12), hairMat);
+  beard.position.set(0, -0.12, -0.14);
+  beard.scale.set(0.95, 0.65, 0.82);
+  headGroup.add(beard);
+
+  // Silver Norse helmet dome + brow guard + twin sweeping silver helmet wings
+  const helm = new T.Mesh(new T.SphereGeometry(0.33, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), silverMat);
+  helm.position.set(0, 0.04, 0);
+  headGroup.add(helm);
+  for (const s of [-1, 1]) {
+    const wing = new T.Group();
+    wing.position.set(s * 0.31, 0.14, 0.02);
+    for (let f = 0; f < 3; f++) {
+      const feather = new T.Mesh(new T.ConeGeometry(0.055, 0.38 - f * 0.05, 5), silverMat);
+      feather.position.set(s * (0.1 + f * 0.04), 0.08 - f * 0.05, 0.06 + f * 0.06);
+      feather.rotation.z = s * (-0.9 - f * 0.18);
+      feather.rotation.x = -0.35;
+      wing.add(feather);
+    }
+    headGroup.add(wing);
+  }
+  // Flowing golden hair strands streaming behind helmet
+  const hairStrands = [];
+  for (let i = -2; i <= 2; i++) {
+    const piv = new T.Group();
+    piv.position.set(i * 0.11, -0.02, 0.24);
+    const lock = new T.Mesh(new T.CapsuleGeometry(0.055, 0.52, 6, 8), hairMat);
+    lock.rotation.x = Math.PI / 2;
+    lock.position.z = 0.26;
+    piv.add(lock);
+    headGroup.add(piv);
+    hairStrands.push({ piv, i });
+  }
+  body.add(headGroup);
+
+  // Lead right arm gripping Mjolnir stretched out in front
+  const rArm = new T.Group();
+  rArm.position.set(0.46, 0.04, -0.36);
+  const rUpper = new T.Mesh(new T.CapsuleGeometry(0.12, 0.62, 6, 12), armorMat);
+  rUpper.rotation.x = Math.PI / 2;
+  rUpper.position.set(0, 0, -0.38);
+  const rFist = new T.Mesh(new T.SphereGeometry(0.125, 10, 10), skinMat);
+  rFist.position.set(0, 0, -0.78);
+  rArm.add(rUpper, rFist);
+
+  // Mjolnir hammer (beveled silver block + glowing cyan rune bands + leather grip + lightning halo)
+  const mjolnir = new T.Group();
+  mjolnir.position.set(0, 0.02, -0.94);
+  const handle = new T.Mesh(new T.CylinderGeometry(0.045, 0.052, 0.55, 10), leatherMat);
+  handle.rotation.x = Math.PI / 2;
+  handle.position.z = 0.16;
+  const hammerHead = new T.Mesh(new T.BoxGeometry(0.56, 0.34, 0.36), silverMat);
+  hammerHead.position.z = -0.18;
+  const runeBand = new T.Mesh(new T.BoxGeometry(0.58, 0.06, 0.38), boltMat);
+  runeBand.position.z = -0.18;
+  const lightningRing = new T.Mesh(
+    new T.TorusGeometry(0.52, 0.026, 8, 28),
+    new T.MeshBasicMaterial({ color: '#38e8ff', transparent: true, opacity: 0.78, blending: T.AdditiveBlending, depthWrite: false }),
+  );
+  lightningRing.position.z = -0.18;
+  mjolnir.add(handle, hammerHead, runeBand, lightningRing);
+  rArm.add(mjolnir);
+  body.add(rArm);
+
+  // Trailing left arm
+  const lArm = new T.Group();
+  lArm.position.set(-0.46, 0.0, -0.28);
+  const lUpper = new T.Mesh(new T.CapsuleGeometry(0.115, 0.54, 6, 12), armorMat);
+  lUpper.rotation.x = Math.PI / 2 + 0.25;
+  lUpper.position.set(-0.08, -0.06, 0.22);
+  lArm.add(lUpper);
+  body.add(lArm);
+
+  // Armored legs + silver greaves
+  for (const sx of [-0.19, 0.19]) {
+    const leg = new T.Mesh(new T.CapsuleGeometry(0.13, 0.62, 6, 12), armorMat);
+    leg.rotation.x = Math.PI / 2;
+    leg.position.set(sx, -0.04, 0.82);
+    const boot = new T.Mesh(new T.CapsuleGeometry(0.125, 0.44, 6, 12), silverMat);
+    boot.rotation.x = Math.PI / 2;
+    boot.position.set(sx, -0.06, 1.32);
+    body.add(leg, boot);
+  }
+
+  // Flowing crimson Asgardian cape
+  const cape = addClothCape(body, spec.secondary || '#c81e2b', 1.32, 3.0, 0.3, -0.32);
+
+  // Crackling electric cyan lightning arcs orbiting Thor + Mjolnir
+  const arcs = [];
+  for (let i = 0; i < 6; i++) {
+    const bolt = new T.Mesh(
+      new T.BoxGeometry(0.035, 0.035, 0.75),
+      new T.MeshBasicMaterial({ color: '#7df9ff', transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false }),
+    );
+    body.add(bolt);
+    arcs.push({ bolt, a: (i / 6) * Math.PI * 2 });
+  }
+
+  return {
+    root,
+    animate(t, energy) {
+      cape.animate(t, energy);
+      lightningRing.rotation.z = t * (4 + energy * 8);
+      lightningRing.rotation.y = Math.sin(t * 5) * 0.6;
+      lightningRing.scale.setScalar(0.9 + energy * 0.55);
+      for (const { piv, i } of hairStrands) {
+        piv.rotation.y = Math.sin(t * 8 - i * 0.6) * 0.2;
+      }
+      for (const ar of arcs) {
+        const ang = ar.a + t * (5.5 + energy * 6);
+        const rad = 0.65 + Math.sin(t * 17 + ar.a) * 0.22;
+        ar.bolt.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.7, -0.6 + Math.sin(t * 11 + ar.a) * 0.7);
+        ar.bolt.rotation.set(Math.sin(t * 23 + ar.a) * 0.6, Math.cos(t * 19 + ar.a) * 0.6, ang);
+        ar.bolt.material.opacity = 0.35 + energy * 0.65;
+      }
+    },
+  };
+}
+
 export class FlyerActor {
   constructor(scene, glowTexture, config) {
     this.scene = scene;
@@ -1363,6 +1853,9 @@ export class FlyerActor {
     if (!list.length) return;
 
     const builders = {
+      saiyan: buildSaiyan,
+      psychic: buildPsychic,
+      thunder: buildThunder,
       kid: buildKid,
       unicorn: buildUnicorn,
       hero: buildHero,

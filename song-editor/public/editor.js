@@ -880,7 +880,7 @@ function setFlyer(patch) {
       const cur = resolveFlyer(song);
       const next = { ...cur, ...patch };
       if (patch.prompts !== undefined) {
-        next.prompts = patch.prompts.slice(0, 16);
+        next.prompts = patch.prompts.slice(0, 24);
         next.prompt = next.prompts[0] || '';
       } else if (patch.prompt !== undefined) {
         next.prompts = patch.prompt ? [patch.prompt] : [];
@@ -934,7 +934,7 @@ for (const [name, prompt] of flyerPresets) {
 $('flyer-all').onclick = () => {
   const cur = resolveFlyer(song).prompts;
   const extras = cur.filter((p) => !presetSet.has(p));
-  setFlyer({ prompts: [...allPresetPrompts, ...extras].slice(0, 16) });
+  setFlyer({ prompts: [...allPresetPrompts, ...extras].slice(0, 24) });
 };
 $('flyer-clear').onclick = () => setFlyer({ prompts: [] });
 $('flyer-btn').onclick = () => {

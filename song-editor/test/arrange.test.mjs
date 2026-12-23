@@ -4,6 +4,7 @@ import { build, revise, read, outline, useBeat, partNames } from '../public/arra
 import { write, feels, parts, partOf } from '../public/compose.js';
 import { parseChord, parseKey, transpose, remap, mod } from '../public/theory.js';
 import { fresh, validate, layout } from '../public/song.js';
+import { flyerPresets } from '../public/flyer-spec.js';
 import { places } from '../planner.mjs';
 
 const plan = (more = {}) => ({
@@ -177,9 +178,10 @@ test('voice controls flyers, squadron formations, trails, and scale', () => {
   revise(song, { flyer: { remove: ['dragon'] } }, 'remove the dragon');
   assert.equal(song.flyer.prompts.length, 2);
   revise(song, { flyer: { all: true, formation: 'swarm' } }, 'all flyers in a swarm');
-  assert.equal(song.flyer.prompts.length, 14);
+  const expectedAll = flyerPresets.filter(([, p]) => !!p).length;
+  assert.equal(song.flyer.prompts.length, expectedAll);
   assert.equal(song.flyer.formation, 'swarm');
-  assert.equal(outline(song).flyer.prompts.length, 14);
+  assert.equal(outline(song).flyer.prompts.length, expectedAll);
   revise(song, { flyer: { clear: true } }, 'clear flyers');
   assert.equal(song.flyer.prompts.length, 0);
   validate(song);

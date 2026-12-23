@@ -277,6 +277,19 @@ test('flyer prompt parser and song.flyer validation support presets and custom d
   assert.equal(woman.skinColor, '#fde3d0');
   assert.equal(woman.hairColor, '#f5d778');
 
+  const goku = describeFlyer('Goku Super Saiyan with golden spiky hair, orange and blue gi, and golden ki aura');
+  assert.equal(goku.kind, 'saiyan');
+  assert.equal(goku.primary, '#f46a1f');
+  assert.equal(goku.accent, '#ffd84d');
+
+  const mewtwo = describeFlyer('Mewtwo psychic floating sleek lavender humanoid with purple tail and glowing psychic orb');
+  assert.equal(mewtwo.kind, 'psychic');
+  assert.equal(mewtwo.secondary, '#7e3af2');
+
+  const thor = describeFlyer('Thor god of thunder with winged silver helmet, crimson cape, Mjolnir hammer, and blue lightning');
+  assert.equal(thor.kind, 'thunder');
+  assert.equal(thor.accent, '#38e8ff');
+
   const s = fixture();
   s.flyer = {
     prompt: 'White winged unicorn',

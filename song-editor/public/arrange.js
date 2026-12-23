@@ -239,7 +239,7 @@ export function applyFlyer(song, spec) {
     }
   } else if (spec.all === true) {
     const extras = prompts.filter((p) => !allFlyerPresetPrompts.includes(p));
-    prompts = [...allFlyerPresetPrompts, ...extras].slice(0, 16);
+    prompts = [...allFlyerPresetPrompts, ...extras].slice(0, 24);
     changed = true;
     notes.push('All ' + prompts.length + ' flyers active');
   } else {
@@ -247,7 +247,7 @@ export function applyFlyer(song, spec) {
       const next = (Array.isArray(spec.prompts) ? spec.prompts : [spec.prompts])
         .map(expandFlyerPrompt)
         .filter(Boolean);
-      const unique = [...new Set(next)].slice(0, 16);
+      const unique = [...new Set(next)].slice(0, 24);
       if (unique.length && unique.join('|') !== prompts.join('|')) {
         prompts = unique;
         changed = true;
@@ -258,7 +258,7 @@ export function applyFlyer(song, spec) {
       const toAdd = (Array.isArray(spec.add) ? spec.add : [spec.add]).map(expandFlyerPrompt).filter(Boolean);
       const added = [];
       for (const p of toAdd) {
-        if (!prompts.includes(p) && prompts.length < 16) {
+        if (!prompts.includes(p) && prompts.length < 24) {
           prompts.push(p);
           added.push(shortFlyerName(p));
         }
