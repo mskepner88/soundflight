@@ -279,10 +279,9 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     }
   }
 
-  function laneScreenX(lane, tNorm, w) {
+  function laneScreenX(lane, tNorm, w, geom = null) {
     // tNorm: 0 at far horizon, 1 at hit line
-    const topW = Math.min(w * 0.22, 180);
-    const botW = Math.min(w * 0.72, 560);
+    const { topW, botW } = geom || highwayGeom(w, canvas?.clientHeight || window.innerHeight);
     const hw = topW + (botW - topW) * tNorm;
     const left = w * 0.5 - hw * 0.5;
     return left + ((lane + 0.5) / 4) * hw;
@@ -293,9 +292,9 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     const touchVisible = Boolean(touchEl && getComputedStyle(touchEl).display !== 'none');
     const topY = touchVisible ? h * 0.14 : h * 0.16;
     const hitY = touchVisible ? h * 0.69 : h * 0.84;
-    const topW = Math.min(w * (touchVisible ? 0.34 : 0.22), 180);
-    const botW = Math.min(w * (touchVisible ? 0.92 : 0.72), 560);
-    return { topY, hitY, topW, botW };
+    const topW = Math.min(w * (touchVisible ? 0.36 : 0.22), 180);
+    const botW = Math.min(w * (touchVisible ? 0.94 : 0.72), 560);
+    return { topY, hitY, topW, botW, touchVisible };
   }
 
   function activateOverdrive() {
@@ -607,7 +606,8 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     const sy = (Math.random() - 0.5) * shake * 7;
     ctx2d.translate(sx, sy);
 
-    const { topY, hitY, topW, botW } = highwayGeom(w, h);
+    const geom = highwayGeom(w, h);
+    const { topY, hitY, topW, botW, touchVisible } = geom;
     const botY = h * 0.95;
     const botExtendW = botW + (botW - topW) * ((botY - hitY) / (hitY - topY));
 
@@ -691,8 +691,8 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
 
     for (let l = 0; l < 4; l++) {
       const lane = LANES[l];
-      const cx = laneScreenX(l, 1, w);
-      const rx = (botW / 4) * 0.36;
+      const cx = laneScreenX(l, 1, w, geom);
+      const rx = (botW / 4) * (touchVisible ? 0.31 : 0.36);
       const ry = rx * 0.42;
       const pressed = heldLanes[l] || receptorFlash[l] > 0.15;
       const col = overdrive ? '#2dd4bf' : lane.color;
