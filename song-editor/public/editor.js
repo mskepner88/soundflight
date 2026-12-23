@@ -381,6 +381,7 @@ function editor(center) {
   $('track-name').value = t.name;
   $('edit-heading').textContent = t.audio ? 'Audio clip' : 'Piano roll';
   $('instrument').hidden = $('patch').hidden = $('clear').hidden = !!t.audio;
+  if ($('patch')?.parentElement) $('patch').parentElement.hidden = !!t.audio;
   $('audio').hidden = !t.audio;
   syncVisualControls(t);
   if (t.audio) {
