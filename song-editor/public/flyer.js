@@ -630,21 +630,21 @@ function buildHero(spec) {
     }
   }
 
-  // Full sculpted dark beard, mustache & bright joyful smile
+  // Close-cropped, neat sculpted beard, trimmed mustache & natural smile
   if (spec.hasBeard && !spec.hasHelmet) {
-    const beardMat = mat('#1d1512', { roughness: 0.76 });
-    const jaw = new T.Mesh(new T.SphereGeometry(0.245, 16, 12, 0, Math.PI * 2, Math.PI * 0.46, Math.PI * 0.54), beardMat);
-    jaw.scale.set(1.02, 1.08, 1.06);
-    jaw.position.set(0, 0.1, -0.87);
-    const chin = new T.Mesh(new T.SphereGeometry(0.16, 12, 10), beardMat);
-    chin.scale.set(1.1, 0.85, 0.9);
-    chin.position.set(0, -0.05, -0.98);
-    const stache = new T.Mesh(new T.CapsuleGeometry(0.036, 0.14, 4, 8), beardMat);
+    const beardMat = mat('#2a1e18', { roughness: 0.72 });
+    const jaw = new T.Mesh(new T.SphereGeometry(0.256, 18, 14, 0, Math.PI * 2, Math.PI * 0.57, Math.PI * 0.43), beardMat);
+    jaw.scale.set(0.95, 0.96, 1.07);
+    jaw.position.set(0, 0.125, -0.845);
+    const stache = new T.Mesh(new T.CapsuleGeometry(0.02, 0.11, 4, 8), beardMat);
     stache.rotation.z = Math.PI / 2;
-    stache.position.set(0, 0.055, -1.08);
-    const smile = new T.Mesh(new T.BoxGeometry(0.13, 0.042, 0.03), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.25, roughness: 0.15 }));
-    smile.position.set(0, 0.015, -1.09);
-    body.add(jaw, chin, stache, smile);
+    stache.position.set(0, 0.06, -1.095);
+    const smile = new T.Mesh(
+      new T.BoxGeometry(0.105, 0.03, 0.024),
+      mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.2, roughness: 0.18 }),
+    );
+    smile.position.set(0, 0.028, -1.1);
+    body.add(jaw, stache, smile);
   }
 
   // Right arm stretched forward heroically + clenched fist
