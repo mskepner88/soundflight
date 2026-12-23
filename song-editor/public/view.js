@@ -25,6 +25,8 @@ export function view() {
     worldName,
     flyerKey = '',
     flyerConfig = null,
+    stageVideoEl = null,
+    stageVideoOn = false,
     renderer,
     drag = null,
     last = performance.now();
@@ -108,6 +110,7 @@ export function view() {
       world?.dispose();
       world = createWorld(renderer, d);
       if (flyerConfig) world.setFlyer(flyerConfig);
+      if (stageVideoOn && stageVideoEl) world.setStageVideo(stageVideoEl, true);
       if (prevCam) world.setCameraState(prevCam);
       if (flash) world.flash(0.45);
       syncResetBtn();
@@ -124,6 +127,11 @@ export function view() {
       flyerConfig = config;
       world?.setFlyer(config);
       syncResetBtn();
+    },
+    stageVideo(videoEl, enabled) {
+      stageVideoEl = videoEl || null;
+      stageVideoOn = !!enabled && !!stageVideoEl;
+      world?.setStageVideo(stageVideoEl, stageVideoOn);
     },
     autoPan(on) {
       if (!world) return;

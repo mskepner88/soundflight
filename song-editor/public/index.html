@@ -85,6 +85,7 @@
     </section>
     <section id="sky" aria-label="Soundflight world">
       <canvas id="scene"></canvas>
+      <video id="stage-video" muted playsinline preload="auto" hidden></video>
       <div class="sky-controls">
         <form id="world-form">
           <label for="world">World</label><input id="world" required maxlength="400" /><button>
@@ -104,6 +105,7 @@
             Auto pan</button
           ><button id="lyrics-btn" title="Show or edit on-screen lyrics">Lyrics</button
           ><button id="flyer-btn" title="Add or customize a flying character">Flyer</button
+          ><button id="video-btn" aria-pressed="false" title="Play a synced .mp4 music video in 3D or as a Jam Mode backdrop">Video</button
           ><button id="hue-btn" aria-pressed="false" title="Sync Philips Hue lights to stems and beats">Hue Lights</button
           ><button id="jam-btn" title="Play arcade rhythm mode with Space, I, O, P">Jam Mode</button
           ><button id="expand">Expand</button>
@@ -597,6 +599,42 @@
         Mute, solo and gain apply. Compensation shifts every track equally. Instrument effects can add delay.
         Each stem runs through its own mix bus. MIDI ignores WAV settings.
       </p>
+    </dialog>
+    <dialog id="video-dialog" class="stage-video-dialog">
+      <form method="dialog"><button>Close</button></form>
+      <h2>Stage Video</h2>
+      <p id="video-status" class="video-status">No video loaded yet. Drop an .mp4 or pick a local video below.</p>
+      <div class="video-actions-row">
+        <button type="button" id="video-pick-btn" class="gold">Load .mp4 / video file</button>
+        <input id="stage-video-file" type="file" accept="video/*,.mp4,.webm,.mov" hidden />
+        <button type="button" id="video-import-audio" disabled title="Extract the video soundtrack as an audio track in the timeline">
+          Import video audio
+        </button>
+        <button type="button" id="video-clear" disabled>Clear</button>
+      </div>
+      <div id="video-local-list" class="video-local-list" hidden>
+        <span class="video-section-label">Local music videos</span>
+        <div id="video-local-buttons" class="video-local-buttons"></div>
+      </div>
+      <div class="video-mode-wrap">
+        <span class="video-section-label">Display mode</span>
+        <div id="video-mode-group" class="video-mode-group" role="group" aria-label="Stage video display mode">
+          <button type="button" data-vmode="off" aria-pressed="true">Off</button>
+          <button type="button" data-vmode="3d" aria-pressed="false">3D Jumbotron</button>
+          <button type="button" data-vmode="backdrop" aria-pressed="false">Full Backdrop (Flight + Jam)</button>
+          <button type="button" data-vmode="blend" aria-pressed="false">3D + Video Blend</button>
+        </div>
+      </div>
+      <div class="video-tune-row">
+        <label>
+          Sync offset <span id="video-offset-val">0.00s</span>
+          <input id="video-offset" type="range" min="-3" max="3" step="0.05" value="0" />
+        </label>
+        <label class="flyer-check">
+          <input id="video-mute" type="checkbox" checked />
+          Mute video audio (use song stems)
+        </label>
+      </div>
     </dialog>
     <dialog id="guide">
       <form method="dialog"><button>Close</button></form>

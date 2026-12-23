@@ -39,6 +39,7 @@ import { timeline } from './timeline.js';
 import { piano } from './roll.js';
 import { createHueSync } from './hue-sync.js';
 import { createJamMode } from './jam-mode.js';
+import { createStageVideo } from './stage-video.js';
 
 let song = fresh(true),
   assets = new Map(),
@@ -117,6 +118,49 @@ const hueSync = createHueSync({
   $,
   getBpm: () => song.bpm || 128,
   getWorldKey: () => matchWorldVisual(song.world).label.split(' · ')[0],
+  notice,
+});
+const stageVideo = createStageVideo({
+  $,
+  sky,
+  hasSongAudio: () => song.tracks.some((t) => t.audio),
+  importFiles: async (files) => {
+    if (!files?.length) return;
+    await task('Reading audio from video…', async () => {
+      const ready = [];
+      for (const file of files) {
+        const asset = await decode(file);
+        const duration = asset.buffer.duration;
+        ready.push({
+          file,
+          asset,
+          duration,
+          name: file.name.replace(/\.[^.]+$/, '') || 'Video Audio',
+        });
+      }
+      change(() => {
+        for (const item of ready) {
+          const id = uid();
+          assets.set(id, item.asset);
+          song.tracks.push({
+            id,
+            name: item.name,
+            audio: true,
+            file: item.file.name,
+            start: 0,
+            duration: item.duration,
+            offset: 0,
+            length: item.duration,
+            gain: 1,
+            muted: false,
+            solo: false,
+            visual: visualPreset(guessRole(item.name)),
+          });
+          ti = song.tracks.length - 1;
+        }
+      });
+    });
+  },
   notice,
 });
 const jamMode = createJamMode({
@@ -446,6 +490,7 @@ function frame() {
   const metrics = player.sample();
   $('level').style.width = Math.min(100, metrics.rms * 240) + '%';
   updateLyricOverlay(now);
+  stageVideo.tick(now, player.playing);
   sky.draw(clock, player.playing, metrics, song.speed);
   const nowPerf = performance.now();
   hueSync.tick(nowPerf, player.playing, metrics);
@@ -1340,5 +1385,6 @@ try {
 render(true);
 transport();
 hueSync.wire();
+stageVideo.wire();
 jamMode.wire();
 frame();

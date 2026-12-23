@@ -54,6 +54,7 @@ export class Flight {
     this.slowFrames = 0;
     this.reduced = renderer.getPixelRatio() < 0.9;
     this.flyer = null;
+    this.stageScreen = null;
     this.bloom = new BloomPipeline(renderer);
     this.flashLevel = 0;
     this.stardust = this.initStardust();
@@ -148,6 +149,54 @@ export class Flight {
     this.flyer?.dispose();
     const hasAny = (Array.isArray(config?.prompts) && config.prompts.length > 0) || !!config?.prompt;
     this.flyer = hasAny ? new FlyerActor(this.scene, this.map, config) : null;
+  }
+  setStageVideo(videoEl, enabled) {
+    if (this.stageScreen) {
+      this.stageScreen.group.removeFromParent();
+      this.stageScreen.tex.dispose();
+      this.stageScreen.group.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.dispose();
+      });
+      this.stageScreen = null;
+    }
+    if (!enabled || !videoEl) return;
+    const tex = new T.VideoTexture(videoEl);
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.minFilter = T.LinearFilter;
+    tex.magFilter = T.LinearFilter;
+    tex.generateMipmaps = false;
+
+    const group = new T.Group();
+    const sw = 24;
+    const sh = 13.5;
+
+    const body = new T.Mesh(
+      new T.BoxGeometry(sw + 1.1, sh + 1.1, 0.5),
+      new T.MeshBasicMaterial({ color: '#110c1c', fog: false }),
+    );
+    body.position.z = -0.32;
+    group.add(body);
+
+    const trimMint = new T.MeshBasicMaterial({ color: '#2dd4bf', fog: false, toneMapped: false });
+    const trimOrchid = new T.MeshBasicMaterial({ color: '#d946ef', fog: false, toneMapped: false });
+    const topBar = new T.Mesh(new T.BoxGeometry(sw + 1.15, 0.22, 0.56), trimMint);
+    topBar.position.set(0, sh / 2 + 0.56, -0.28);
+    const botBar = new T.Mesh(new T.BoxGeometry(sw + 1.15, 0.22, 0.56), trimMint);
+    botBar.position.set(0, -sh / 2 - 0.56, -0.28);
+    const leftBar = new T.Mesh(new T.BoxGeometry(0.2, sh + 1.1, 0.56), trimOrchid);
+    leftBar.position.set(-sw / 2 - 0.56, 0, -0.28);
+    const rightBar = new T.Mesh(new T.BoxGeometry(0.2, sh + 1.1, 0.56), trimOrchid);
+    rightBar.position.set(sw / 2 + 0.56, 0, -0.28);
+    group.add(topBar, botBar, leftBar, rightBar);
+
+    const screen = new T.Mesh(
+      new T.PlaneGeometry(sw, sh),
+      new T.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false }),
+    );
+    group.add(screen);
+    this.scene.add(group);
+    this.stageScreen = { group, tex, videoEl };
   }
   loadSections() {
     const current = Math.floor(this.distance / span);
@@ -375,6 +424,19 @@ export class Flight {
       }
       return true;
     });
+    if (this.stageScreen) {
+      const ahead = d + 46;
+      const sx = this.land.path(ahead);
+      const sy = y + 7.4 + Math.sin(this.elapsed * 1.35) * 0.45;
+      const sz = -ahead;
+      this.stageScreen.group.position.set(sx, sy, sz);
+      this.stageScreen.group.lookAt(c.position.x, sy - 1.2, c.position.z);
+      const pulse = 1 + (metrics.bass || 0) * 0.04;
+      this.stageScreen.group.scale.setScalar(pulse);
+      if (this.stageScreen.videoEl.readyState >= 2) {
+        this.stageScreen.tex.needsUpdate = true;
+      }
+    }
     this.air.draw(this.renderer, c, this.elapsed);
     // Beat-reactive stardust / speed-lines rushing along the flight corridor
     if (this.stardust) {
@@ -418,6 +480,7 @@ export class Flight {
       this.stardust.points.removeFromParent();
       this.stardust = null;
     }
+    this.setStageVideo(null, false);
     this.flyer?.dispose();
     this.events.forEach((e) => this.releaseEvent(e));
     for (const group of this.chunks.values()) group.release();

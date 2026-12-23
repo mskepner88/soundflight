@@ -1,7 +1,8 @@
 // Modified for the Soundflight unified editor. See NOTICES.md at the project root.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { extname, resolve } from 'node:path';
 import * as planner from './planner.mjs';
@@ -11,6 +12,8 @@ const require = createRequire(import.meta.url);
 const three = resolve(require.resolve('three'), '..');
 const root = fileURLToPath(new URL('./public/', import.meta.url));
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const videoMime = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
+const safeVideoName = /^[a-zA-Z0-9._-]+\.(mp4|webm|mov)$/i;
 
 async function body(req, limit) {
   const chunks = [];
@@ -31,6 +34,68 @@ export function serve(port = 0, ai = planner, hue = createHueController()) {
       file = resolve(root, path === '/' ? 'index.html' : path.slice(1)),
       host = '127.0.0.1:' + server.address().port;
     if (req.headers.host !== host || !file.startsWith(root)) return res.writeHead(403).end();
+    if (req.method === 'GET' && path === '/api/stage-videos') {
+      const videoDir = process.env.SOUNDFLIGHT_VIDEO_DIR ? resolve(process.env.SOUNDFLIGHT_VIDEO_DIR) : null;
+      if (!videoDir) {
+        return res
+          .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          .end(JSON.stringify({ videos: [] }));
+      }
+      try {
+        const entries = await readdir(videoDir);
+        const videos = [];
+        for (const name of entries.sort()) {
+          if (!safeVideoName.test(name)) continue;
+          const st = await stat(resolve(videoDir, name));
+          if (st.isFile()) videos.push({ name, size: st.size, url: '/api/stage-video?file=' + encodeURIComponent(name) });
+        }
+        return res
+          .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          .end(JSON.stringify({ videos }));
+      } catch {
+        return res
+          .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          .end(JSON.stringify({ videos: [] }));
+      }
+    }
+    if (['GET', 'HEAD'].includes(req.method) && path === '/api/stage-video') {
+      const videoDir = process.env.SOUNDFLIGHT_VIDEO_DIR ? resolve(process.env.SOUNDFLIGHT_VIDEO_DIR) : null;
+      const q = new URL(req.url, 'http://' + host).searchParams;
+      const name = q.get('file') || '';
+      if (!videoDir || !safeVideoName.test(name)) return res.writeHead(404).end();
+      const target = resolve(videoDir, name);
+      if (!target.startsWith(videoDir + '/')) return res.writeHead(403).end();
+      try {
+        const st = await stat(target);
+        const ct = videoMime[extname(target).toLowerCase()] || 'video/mp4';
+        const range = req.headers.range;
+        if (range) {
+          const m = range.match(/bytes=(\d+)-(\d*)/);
+          const start = m ? Number(m[1]) : 0;
+          const end = m && m[2] ? Math.min(st.size - 1, Number(m[2])) : st.size - 1;
+          if (start > end || start >= st.size) return res.writeHead(416).end();
+          res.writeHead(206, {
+            'Content-Range': `bytes ${start}-${end}/${st.size}`,
+            'Accept-Ranges': 'bytes',
+            'Content-Length': end - start + 1,
+            'Content-Type': ct,
+            'Cache-Control': 'no-store',
+          });
+          if (req.method === 'HEAD') return res.end();
+          return createReadStream(target, { start, end }).pipe(res);
+        }
+        res.writeHead(200, {
+          'Content-Length': st.size,
+          'Accept-Ranges': 'bytes',
+          'Content-Type': ct,
+          'Cache-Control': 'no-store',
+        });
+        if (req.method === 'HEAD') return res.end();
+        return createReadStream(target).pipe(res);
+      } catch {
+        return res.writeHead(404).end();
+      }
+    }
     if (req.method === 'GET' && path === '/api/hue/status') {
       try {
         const data = await hue.status();
@@ -56,7 +121,7 @@ export function serve(port = 0, ai = planner, hue = createHueController()) {
           'Content-Type': (mime[extname(file)] || 'text/plain') + '; charset=utf-8',
           'Cache-Control': 'no-store',
           'Content-Security-Policy':
-            "default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; form-action 'none'",
+            "default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; form-action 'none'",
         })
         .end(data);
     } catch {
