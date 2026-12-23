@@ -37,7 +37,10 @@ export function view() {
       canvas,
     );
   } catch {
-    $('land').textContent = 'WebGL 2 unavailable · editor remains usable';
+    const landEl = $('land');
+    landEl.classList.remove('sr-only');
+    landEl.classList.add('webgl-error');
+    landEl.textContent = 'WebGL 2 unavailable · editor remains usable';
   }
   const syncResetBtn = () => {
     const b = $('reset-view');
@@ -101,7 +104,7 @@ export function view() {
       const prevCam = world?.getCameraState();
       worldName = text;
       const d = describe(text);
-      $('land').textContent = 'Procedural · ' + d.label;
+      $('land').textContent = d.label;
       world?.dispose();
       world = createWorld(renderer, d);
       if (flyerConfig) world.setFlyer(flyerConfig);

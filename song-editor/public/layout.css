@@ -116,7 +116,7 @@ main {
   position: absolute;
   inset: 0;
 }
-#land {
+#land.webgl-error {
   max-width: calc(100% - 40px);
   white-space: nowrap;
   overflow: hidden;
@@ -230,7 +230,7 @@ body.split {
   right: 0;
   bottom: calc(100% + 10px);
 }
-.split #land {
+.split #land.webgl-error {
   top: 20px;
   padding: 8px 12px;
 }
@@ -569,7 +569,7 @@ body.split {
   #bars {
     width: 44px;
   }
-  #land {
+  #land.webgl-error {
     max-width: calc(100% - 20px);
   }
 }
@@ -588,39 +588,160 @@ body.split {
   }
 }
 
-/* One-click worlds, under the scene label. */
-#worlds {
+/* World picker dropdown with miniature visual previews. */
+#sky:has(#world-picker-btn[aria-expanded='true']) {
+  z-index: 9;
+}
+.world-picker {
   position: absolute;
-  top: 50px;
+  top: 14px;
   left: 20px;
   right: 20px;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  z-index: 6;
+  pointer-events: none;
 }
-#worlds button {
-  padding: 4px 9px;
-  font-size: 11.5px;
-  background: #0b111ec9;
+.split .world-picker {
+  top: 18px;
+}
+#world-picker-btn,
+#worlds.world-menu {
+  pointer-events: auto;
+}
+#world-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(280px, 100%);
+  padding: 5px 10px 5px 6px;
+  border-radius: 11px;
+  background: #0b111ed6;
   backdrop-filter: blur(16px);
-  border-color: #ffffff2a;
+  border: 1px solid #ffffff2e;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px #04081255;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
-#worlds button:hover {
-  background: #1b2230;
+#world-picker-btn:hover {
+  background: #172032eb;
+  border-color: #ffffff4a;
 }
-#worlds [aria-pressed='true'] {
+#world-picker-btn[aria-expanded='true'] {
+  background: #1a2438f5;
+  border-color: #d6b16a99;
+}
+.world-thumb-sm {
+  width: 44px;
+  height: 26px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  border: 1px solid #ffffff28;
+  background: #161e2e;
+  display: block;
+}
+#world-picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.world-chevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.16s ease, color 0.14s ease;
+}
+#world-picker-btn[aria-expanded='true'] .world-chevron {
+  transform: rotate(180deg);
   color: var(--gold);
-  border-color: #66543b;
-  background: #352f29;
 }
-.split #worlds {
-  top: 62px;
+#worlds.world-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(492px, 100%);
+  max-height: min(420px, 68dvh);
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #0c1220f2;
+  backdrop-filter: blur(20px);
+  border: 1px solid #ffffff2b;
+  box-shadow: 0 18px 44px #02050dc4;
+  scrollbar-color: #455167 transparent;
+}
+#worlds .world-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #161e2ecc;
+  border: 1px solid #ffffff16;
+  text-align: left;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+#worlds .world-opt:hover {
+  background: #212c40;
+  border-color: #ffffff38;
+}
+#worlds .world-opt[aria-pressed='true'] {
+  background: #332c22;
+  border-color: #d6b16a;
+}
+.world-thumb {
+  width: 68px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  border: 1px solid #ffffff24;
+  background: #111827;
+  display: block;
+}
+#worlds .world-opt[aria-pressed='true'] .world-thumb {
+  border-color: #ffda91aa;
+}
+.world-opt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.world-opt-name {
+  font-size: 12.5px;
+  font-weight: 620;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#worlds .world-opt[aria-pressed='true'] .world-opt-name {
+  color: var(--gold);
+}
+.world-opt-sub {
+  font-size: 10.5px;
+  font-weight: 450;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 @media (max-width: 660px) {
-  #worlds {
-    top: 46px;
+  .world-picker {
+    top: 10px;
     left: 10px;
+    right: 10px;
+  }
+  #worlds.world-menu {
+    grid-template-columns: 1fr;
+    width: min(300px, 100%);
   }
 }
 

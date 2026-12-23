@@ -29,7 +29,8 @@ import { database, pack, openSong, decode } from './storage.js';
 import { Transport, output, safeName } from './engine.js';
 import { view, $, btn, tone, waveform } from './view.js';
 import { hues } from './flight.js';
-import { presets } from './landscape.js';
+import { describe, presets } from './landscape.js';
+import { worldThumbs, worldMeta } from './world-thumbs.js';
 import { flyerPresets, flyerFormations, flyerTrails } from './flyer-spec.js';
 import { createVideoRecorder, videoAspects } from './record.js';
 import { parseLyrics, activeLyric, lyricStyles, lyricSizes, lyricPositions } from './lyrics.js';
@@ -349,7 +350,7 @@ function render(center = false) {
   $('bpm').value = song.bpm;
   $('world').value = song.world;
   $('speed').value = song.speed;
-  for (const b of $('worlds').children) b.setAttribute('aria-pressed', b.title === song.world);
+  syncWorldPicker(song.world);
   $('duration').textContent = time(map.duration);
   $('extend').hidden = !extraBars(song);
   $('summary').textContent = map.beats / 4 + ' bars · ' + song.sections.length + ' sections';
@@ -385,7 +386,7 @@ function applySectionDirector(sec, { flash = true } = {}) {
   if (sec.world) {
     sky.change(sec.world, { flash });
     $('world').value = sec.world;
-    for (const b of $('worlds').children) b.setAttribute('aria-pressed', b.title === sec.world);
+    syncWorldPicker(sec.world);
   }
   if (sec.camera) sky.cameraPreset(sec.camera);
 }
@@ -695,13 +696,91 @@ talk({
 $('title').onchange = (e) => change(() => (song.title = e.target.value.trim() || song.title));
 $('bpm').onchange = (e) => change(() => (song.bpm = clamp(Math.round(+e.target.value), 40, 220)));
 $('speed').onchange = (e) => change(() => (song.speed = +e.target.value), { mix: true });
+function setWorldMenuOpen(open) {
+  const menu = $('worlds');
+  const trigger = $('world-picker-btn');
+  if (!menu || !trigger) return;
+  menu.hidden = !open;
+  trigger.setAttribute('aria-expanded', String(!!open));
+}
+function matchWorldVisual(text) {
+  const exact = presets.find(([, prompt]) => prompt === text);
+  if (exact) return { label: exact[0], thumb: worldThumbs[exact[0]] || '' };
+  const d = describe(text || '');
+  const key = d.rainbowRoad
+    ? 'Rainbow Road'
+    : d.beachFlyover
+      ? 'Beach Flyover'
+      : d.volcano
+        ? 'Volcano'
+        : d.auroraLagoon
+          ? 'Aurora Lagoon'
+          : d.cyberGrid
+            ? 'Cyberpunk'
+            : d.cloudPalace
+              ? 'Cloud Palace'
+              : d.city
+                ? 'City'
+                : d.farm
+                  ? 'Farm'
+                  : d.canyon
+                    ? 'Canyon'
+                    : 'River';
+  const shortLabel = d.label ? d.label.split(' · ').slice(0, 2).join(' · ') : key;
+  return { label: shortLabel, thumb: worldThumbs[key] || '' };
+}
+function syncWorldPicker(worldText) {
+  const menu = $('worlds');
+  if (menu) {
+    for (const b of menu.children) {
+      const on = b.title === worldText;
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-selected', String(on));
+    }
+  }
+  const { label, thumb } = matchWorldVisual(worldText);
+  const lbl = $('world-picker-label');
+  const img = $('world-picker-thumb');
+  if (lbl) lbl.textContent = label;
+  if (img && thumb) img.src = thumb;
+}
 for (const [name, text] of presets) {
-  const b = btn(name, () => {
-    if (song.world !== text) change(() => (song.world = text), { mix: true });
-  });
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'world-opt';
+  b.setAttribute('role', 'option');
+  b.setAttribute('aria-pressed', 'false');
+  b.setAttribute('aria-selected', 'false');
   b.title = text;
+  const img = document.createElement('img');
+  img.className = 'world-thumb';
+  img.alt = '';
+  img.width = 68;
+  img.height = 40;
+  if (worldThumbs[name]) img.src = worldThumbs[name];
+  const meta = document.createElement('span');
+  meta.className = 'world-opt-text';
+  const titleEl = document.createElement('span');
+  titleEl.className = 'world-opt-name';
+  titleEl.textContent = name;
+  const subEl = document.createElement('span');
+  subEl.className = 'world-opt-sub';
+  subEl.textContent = worldMeta[name] || '';
+  meta.append(titleEl, subEl);
+  b.append(img, meta);
+  b.onclick = () => {
+    setWorldMenuOpen(false);
+    if (song.world !== text) change(() => (song.world = text), { mix: true });
+  };
   $('worlds').append(b);
 }
+$('world-picker-btn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setWorldMenuOpen($('worlds').hidden);
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!$('worlds').hidden && !e.target.closest('#world-picker')) setWorldMenuOpen(false);
+});
 if ($('section-world')) {
   $('section-world').replaceChildren(
     new Option('Default world', ''),
@@ -762,7 +841,7 @@ function syncSkyOverlayBounds() {
   if (bottomInset > 0) skyEl.style.setProperty('--sky-controls-h', bottomInset + 'px');
 
   let lowestTopCtrl = skyRect.top;
-  skyEl.querySelectorAll('#land, #worlds, #rec-bar').forEach((el) => {
+  skyEl.querySelectorAll('#world-picker-btn, #land.webgl-error, #rec-bar').forEach((el) => {
     if (el.hidden) return;
     const r = el.getBoundingClientRect();
     if (r.height > 0 && r.bottom > lowestTopCtrl) lowestTopCtrl = r.bottom;
@@ -775,7 +854,7 @@ if (typeof ResizeObserver !== 'undefined') {
   const skyEl = $('sky');
   if (skyEl) {
     skyRo.observe(skyEl);
-    skyEl.querySelectorAll('.sky-controls, .sky-controls > *, #worlds, #land').forEach((el) => skyRo.observe(el));
+    skyEl.querySelectorAll('.sky-controls, .sky-controls > *, #world-picker-btn').forEach((el) => skyRo.observe(el));
   }
 }
 window.addEventListener('resize', syncSkyOverlayBounds);
@@ -1176,6 +1255,12 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     e.preventDefault();
     toggle();
+  }
+  if (e.key === 'Escape' && $('worlds') && !$('worlds').hidden) {
+    e.preventDefault();
+    setWorldMenuOpen(false);
+    $('world-picker-btn')?.focus();
+    return;
   }
   if (e.key.toLowerCase() === 'f' || (e.key === 'Escape' && document.body.classList.contains('expanded')))
     $('expand').click();

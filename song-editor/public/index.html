@@ -109,13 +109,27 @@
         <div id="lyric-main" class="lyric-main"></div>
         <div id="lyric-next" class="lyric-next"></div>
       </div>
-      <span id="land"></span>
+      <span id="land" class="sr-only" aria-live="polite"></span>
       <div id="rec-bar" class="rec-bar" hidden>
         <i class="rec-dot"></i>
         <span id="rec-time">REC 0:00</span>
         <button id="rec-stop" class="danger">Stop &amp; save video</button>
       </div>
-      <div id="worlds" role="group" aria-label="Quick worlds"></div>
+      <div id="world-picker" class="world-picker">
+        <button
+          id="world-picker-btn"
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          aria-controls="worlds"
+          title="Choose a world"
+        >
+          <img id="world-picker-thumb" class="world-thumb-sm" alt="" width="44" height="26" />
+          <span id="world-picker-label">River</span>
+          <svg class="world-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+        </button>
+        <div id="worlds" class="world-menu" role="listbox" aria-label="Quick worlds" hidden></div>
+      </div>
     </section>
     <nav aria-label="Song transport">
       <div class="transport">
