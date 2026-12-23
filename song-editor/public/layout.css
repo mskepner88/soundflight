@@ -152,6 +152,18 @@ body.split {
   grid-template-areas: 'header header' 'talk controls' 'sky score';
   --h: clamp(36px, 5.2dvh, 62px);
 }
+body.split.has-flights {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-areas: 'header header' 'flights flights' 'talk controls' 'sky score';
+}
+.split #flight-bar {
+  grid-area: flights;
+}
+body.expanded #flight-bar,
+body.jam-open #flight-bar,
+#flight-bar[hidden] {
+  display: none;
+}
 .split header {
   grid-area: header;
 }

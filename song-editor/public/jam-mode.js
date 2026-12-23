@@ -1074,5 +1074,14 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     onSongEnd() {
       if (open && running && !finished) finishRun(false);
     },
+    reloadSong() {
+      if (!open) return;
+      stopPlayback();
+      running = false;
+      $('jam-song-title').textContent = currentTitle();
+      $('jam-start-card').hidden = false;
+      $('jam-results').hidden = true;
+      resetRun();
+    },
   };
 }

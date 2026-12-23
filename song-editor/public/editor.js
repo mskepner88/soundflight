@@ -515,13 +515,14 @@ function download(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-function incoming(project) {
+function incoming(project, { confirmReplace = true } = {}) {
   if (
+    confirmReplace &&
     !confirm(
       'Replace the current project and its local autosave? Use Save copy first to keep a portable backup.',
     )
   )
-    return;
+    return false;
   pause();
   song = project.song;
   assets = project.assets;
@@ -534,6 +535,8 @@ function incoming(project) {
   hasBackup = true;
   render(true);
   save();
+  jamMode.reloadSong?.();
+  return true;
 }
 $('play').onclick = toggle;
 $('stop').onclick = () => seek(0);
@@ -1449,4 +1452,122 @@ transport();
 hueSync.wire();
 stageVideo.wire();
 jamMode.wire();
+
+// 1-click Local Songs Switcher (populated when server sets SOUNDFLIGHT_FLIGHTS_DIR)
+let localFlights = [];
+let activeLocalFlight = '';
+const localFlightKey = 'soundflight-active-local-flight-v1';
+
+function syncLocalFlightSelection() {
+  const pills = $('flight-pills');
+  if (pills) {
+    for (const btnEl of pills.children) {
+      btnEl.setAttribute('aria-pressed', String(btnEl.dataset.file === activeLocalFlight));
+    }
+  }
+  const sel = $('jam-song-select');
+  if (sel && activeLocalFlight && [...sel.options].some((o) => o.value === activeLocalFlight)) {
+    sel.value = activeLocalFlight;
+  }
+}
+
+async function loadLocalFlight(item) {
+  if (!item || busy) return;
+  await task(`Loading ${item.label}…`, async () => {
+    const res = await fetch(item.url, { cache: 'no-store' });
+    if (!res.ok) throw Error(`Could not load ${item.label} (HTTP ${res.status}).`);
+    const blob = await res.blob();
+    const project = await openSong(blob);
+    incoming(project, { confirmReplace: false });
+    activeLocalFlight = item.file;
+    try {
+      sessionStorage.setItem(localFlightKey, activeLocalFlight);
+    } catch {
+      /* ignore */
+    }
+    syncLocalFlightSelection();
+    if (item.videoUrl) {
+      stageVideo.loadUrl(item.videoUrl, item.videoName || item.label, null);
+      if (jamMode.active) stageVideo.setMode('backdrop');
+    } else {
+      stageVideo.clear();
+    }
+    notice(`Loaded ${song.title || item.label}${item.videoUrl ? ' (with synced video)' : ''}`);
+  });
+}
+
+async function initLocalFlights() {
+  try {
+    const res = await fetch('/api/local-flights', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    localFlights = Array.isArray(data.flights) ? data.flights : [];
+    if (!localFlights.length) return;
+
+    document.body.classList.add('has-flights');
+    const bar = $('flight-bar');
+    const pills = $('flight-pills');
+    const jamWrap = $('jam-song-wrap');
+    const jamSel = $('jam-song-select');
+
+    if (bar && pills) {
+      bar.hidden = false;
+      pills.replaceChildren(
+        ...localFlights.map((item) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'flight-pill';
+          b.dataset.file = item.file;
+          b.setAttribute('aria-pressed', 'false');
+          const mb = (item.size / (1024 * 1024)).toFixed(1);
+          b.title = `${item.label} (${mb} MB${item.videoUrl ? ' · synced video ready' : ''})`;
+          const txt = document.createElement('span');
+          txt.textContent = item.label;
+          b.append(txt);
+          if (item.videoUrl) {
+            const tag = document.createElement('span');
+            tag.className = 'flight-pill-tag';
+            tag.textContent = 'Video';
+            b.append(tag);
+          }
+          b.onclick = () => loadLocalFlight(item);
+          return b;
+        }),
+      );
+    }
+
+    if (jamWrap && jamSel) {
+      jamWrap.hidden = false;
+      jamSel.replaceChildren(
+        ...localFlights.map((item) => new Option(item.label + (item.videoUrl ? ' (Video)' : ''), item.file)),
+      );
+      jamSel.onchange = () => {
+        const picked = localFlights.find((f) => f.file === jamSel.value);
+        if (picked) loadLocalFlight(picked);
+      };
+    }
+
+    // Highlight matching song if already loaded in IndexedDB autosave
+    const savedFile = (() => {
+      try {
+        return sessionStorage.getItem(localFlightKey) || '';
+      } catch {
+        return '';
+      }
+    })();
+    const titleNorm = (song.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const matched =
+      localFlights.find((f) => f.file === savedFile) ||
+      localFlights.find((f) => f.label.toLowerCase().replace(/[^a-z0-9]+/g, '') === titleNorm);
+    if (matched) {
+      activeLocalFlight = matched.file;
+      syncLocalFlightSelection();
+    }
+    reflow();
+  } catch {
+    /* Optional local songs bar unavailable */
+  }
+}
+
+initLocalFlights();
 frame();

@@ -924,6 +924,12 @@ nav {
   border-color: var(--gold);
   color: var(--gold);
 }
+.glass button#auto-pan.active,
+.glass button#auto-pan[aria-pressed='true'] {
+  background: #133936;
+  border-color: #2dd4bf;
+  color: #ccfbf1;
+}
 .lyric-stage {
   position: absolute;
   left: 50%;
@@ -1943,5 +1949,84 @@ body.stage-video-blend #scene {
   }
   .trick-pill kbd {
     display: none;
+  }
+}
+
+/* 1-click Local Songs bar (shown automatically when SOUNDFLIGHT_FLIGHTS_DIR is configured) */
+.flight-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 20px;
+  background: #100a1b;
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+.flight-bar-label {
+  flex: 0 0 auto;
+  font: 700 10.5px/1 var(--mono);
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.flight-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3d2f5a transparent;
+  padding: 2px 0;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.flight-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #392c54;
+  background: #1a122a;
+  color: #e6dff5;
+  font-size: 12px;
+  font-weight: 560;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.flight-pill:hover {
+  background: #271b40;
+  border-color: #8b5cf6;
+  color: #ffffff;
+}
+.flight-pill[aria-pressed='true'] {
+  background: linear-gradient(135deg, #9333ea, #c026d3);
+  border-color: #f5d0fe;
+  color: #ffffff;
+  font-weight: 660;
+}
+.flight-pill-tag {
+  font: 700 9.5px/1 var(--mono);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.16);
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.36);
+}
+.flight-pill[aria-pressed='true'] .flight-pill-tag {
+  background: rgba(0, 0, 0, 0.28);
+  color: #ccfbf1;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+@media (max-width: 660px) {
+  .flight-bar {
+    padding: 6px 10px;
+    gap: 8px;
   }
 }

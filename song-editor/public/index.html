@@ -47,6 +47,10 @@
         <button id="help" aria-label="Editor help">?</button>
       </div>
     </header>
+    <section id="flight-bar" class="flight-bar" aria-label="Local songs" hidden>
+      <span class="flight-bar-label">Songs</span>
+      <div id="flight-pills" class="flight-pills" role="group" aria-label="Choose a local song"></div>
+    </section>
     <section id="talk" aria-label="Talk to create">
       <button id="mic" class="gold" aria-pressed="false" title="Talk (T)">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -101,7 +105,7 @@
             hidden
           >
             Reset view</button
-          ><button id="auto-pan" aria-pressed="false" title="Auto-pan camera 360 around flyer (O)" hidden>
+          ><button id="auto-pan" class="active" aria-pressed="true" title="Auto-pan camera 360 around flyer (O)">
             Auto pan</button
           ><button id="lyrics-btn" title="Show or edit on-screen lyrics">Lyrics</button
           ><button id="flyer-btn" title="Add or customize a flying character">Flyer</button
@@ -145,6 +149,10 @@
             <strong id="jam-song-title">Song</strong>
           </div>
           <div class="jam-top-controls">
+            <label class="jam-inline" id="jam-song-wrap" hidden
+              >Song
+              <select id="jam-song-select" aria-label="Choose local song"></select>
+            </label>
             <label class="jam-inline"
               >Skill
               <select id="jam-diff" aria-label="Jam Mode difficulty"></select>
@@ -495,7 +503,7 @@
         </label>
         <label class="flyer-check"
           >Auto-pan camera (360° orbit)
-          <input id="flyer-autopan" type="checkbox" />
+          <input id="flyer-autopan" type="checkbox" checked />
         </label>
         <label class="flyer-check" title="Automatically fire varied stunts and signature powers on drops"
           >Auto stunts &amp; powers

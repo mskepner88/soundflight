@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { extname, resolve } from 'node:path';
+import { delimiter, extname, resolve } from 'node:path';
 import * as planner from './planner.mjs';
 import { createHueController } from './hue.mjs';
 
@@ -14,6 +14,65 @@ const root = fileURLToPath(new URL('./public/', import.meta.url));
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 const videoMime = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
 const safeVideoName = /^[a-zA-Z0-9._-]+\.(mp4|webm|mov)$/i;
+const safeFlightName = /^[a-zA-Z0-9._-]+\.flight$/i;
+
+function getFlightDirs() {
+  const raw = process.env.SOUNDFLIGHT_FLIGHTS_DIR || '';
+  return raw
+    .split(delimiter)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => resolve(s));
+}
+
+function normalizeStem(name) {
+  return name
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+    .replace(/[_-]+/g, '-');
+}
+
+function formatFlightLabel(filename) {
+  const stem = filename.replace(/\.flight$/i, '');
+  const minor = new Set(['a', 'an', 'and', 'in', 'of', 'on', 'or', 'the', 'to', 'vs']);
+  return stem
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((w, i) => {
+      if (/^v\d+$/i.test(w)) return w.toLowerCase();
+      const lower = w.toLowerCase();
+      if (i > 0 && minor.has(lower)) return lower;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(' ');
+}
+
+async function listStageVideoMap() {
+  const videoDir = process.env.SOUNDFLIGHT_VIDEO_DIR ? resolve(process.env.SOUNDFLIGHT_VIDEO_DIR) : null;
+  const exact = new Map();
+  const base = new Map();
+  if (!videoDir) return { exact, base };
+  try {
+    const entries = await readdir(videoDir);
+    for (const name of entries.sort()) {
+      if (!safeVideoName.test(name)) continue;
+      try {
+        const st = await stat(resolve(videoDir, name));
+        if (!st.isFile()) continue;
+        const norm = normalizeStem(name);
+        const info = { name, size: st.size, url: '/api/stage-video?file=' + encodeURIComponent(name) };
+        if (!exact.has(norm)) exact.set(norm, info);
+        const stripped = norm.replace(/-full$/, '');
+        if (stripped !== norm && !base.has(stripped)) base.set(stripped, info);
+      } catch {
+        /* ignore broken symlinks */
+      }
+    }
+  } catch {
+    /* ignore missing video dir */
+  }
+  return { exact, base };
+}
 
 async function body(req, limit) {
   const chunks = [];
@@ -34,6 +93,99 @@ export function serve(port = 0, ai = planner, hue = createHueController()) {
       file = resolve(root, path === '/' ? 'index.html' : path.slice(1)),
       host = '127.0.0.1:' + server.address().port;
     if (req.headers.host !== host || !file.startsWith(root)) return res.writeHead(403).end();
+    if (req.method === 'GET' && path === '/api/local-flights') {
+      const dirs = getFlightDirs();
+      if (!dirs.length) {
+        return res
+          .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          .end(JSON.stringify({ flights: [] }));
+      }
+      const videoMap = await listStageVideoMap();
+      const seen = new Map();
+      const manifestOrder = new Map();
+      const manifestLabels = new Map();
+      let orderIdx = 0;
+      for (const dir of dirs) {
+        try {
+          const rawManifest = await readFile(resolve(dir, 'flights.json'), 'utf8');
+          const parsed = JSON.parse(rawManifest);
+          if (Array.isArray(parsed)) {
+            for (const entry of parsed) {
+              const file = typeof entry === 'string' ? entry : entry?.file;
+              if (typeof file === 'string' && safeFlightName.test(file) && !manifestOrder.has(file)) {
+                manifestOrder.set(file, orderIdx++);
+                if (typeof entry === 'object' && typeof entry?.label === 'string' && entry.label.trim()) {
+                  manifestLabels.set(file, entry.label.trim());
+                }
+              }
+            }
+          }
+        } catch {
+          /* optional manifest */
+        }
+        try {
+          const entries = await readdir(dir);
+          for (const name of entries.sort()) {
+            if (!safeFlightName.test(name) || seen.has(name)) continue;
+            try {
+              const target = resolve(dir, name);
+              if (!target.startsWith(dir + '/')) continue;
+              const st = await stat(target);
+              if (!st.isFile()) continue;
+              const norm = normalizeStem(name);
+              const vid = videoMap.exact.get(norm) || videoMap.base.get(norm) || null;
+              seen.set(name, {
+                id: norm,
+                file: name,
+                label: manifestLabels.get(name) || formatFlightLabel(name),
+                size: st.size,
+                mtimeMs: st.mtimeMs,
+                url: '/api/local-flight?file=' + encodeURIComponent(name),
+                videoUrl: vid ? vid.url : null,
+                videoName: vid ? vid.name : null,
+              });
+            } catch {
+              /* ignore unreadable / broken symlink */
+            }
+          }
+        } catch {
+          /* ignore unreadable dir */
+        }
+      }
+      const flights = [...seen.values()].sort((a, b) => {
+        const oa = manifestOrder.has(a.file) ? manifestOrder.get(a.file) : Number.MAX_SAFE_INTEGER;
+        const ob = manifestOrder.has(b.file) ? manifestOrder.get(b.file) : Number.MAX_SAFE_INTEGER;
+        if (oa !== ob) return oa - ob;
+        return a.label.localeCompare(b.label);
+      });
+      return res
+        .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+        .end(JSON.stringify({ flights }));
+    }
+    if (['GET', 'HEAD'].includes(req.method) && path === '/api/local-flight') {
+      const dirs = getFlightDirs();
+      const q = new URL(req.url, 'http://' + host).searchParams;
+      const name = q.get('file') || '';
+      if (!dirs.length || !safeFlightName.test(name)) return res.writeHead(404).end();
+      for (const dir of dirs) {
+        const target = resolve(dir, name);
+        if (!target.startsWith(dir + '/')) continue;
+        try {
+          const st = await stat(target);
+          if (!st.isFile()) continue;
+          res.writeHead(200, {
+            'Content-Length': st.size,
+            'Content-Type': 'application/octet-stream',
+            'Cache-Control': 'no-store',
+          });
+          if (req.method === 'HEAD') return res.end();
+          return createReadStream(target).pipe(res);
+        } catch {
+          /* try next dir */
+        }
+      }
+      return res.writeHead(404).end();
+    }
     if (req.method === 'GET' && path === '/api/stage-videos') {
       const videoDir = process.env.SOUNDFLIGHT_VIDEO_DIR ? resolve(process.env.SOUNDFLIGHT_VIDEO_DIR) : null;
       if (!videoDir) {
