@@ -1073,7 +1073,7 @@ $('flyer-scale').onchange = (e) => setFlyer({ scale: Number(e.target.value) });
 $('flight').onclick = () => $('expand').click();
 $('expand').onclick = () => {
   const on = document.body.classList.toggle('expanded');
-  $('expand').textContent = on ? 'Show editor' : 'Expand flight';
+  $('expand').textContent = on ? 'Show editor' : 'Expand';
   window.scrollTo(0, 0);
   layoutView();
   $(!on && wide.matches ? 'flight' : 'expand').focus({ preventScroll: true });
