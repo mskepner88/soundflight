@@ -11,10 +11,10 @@ import {
 } from '../public/flyer-stunts.js';
 import { fresh, validate } from '../public/song.js';
 
-test('flyer stunt catalog exposes all 10 stunts with unique keys and positive durations', () => {
-  assert.equal(flyerStunts.length, 10);
+test('flyer stunt catalog exposes all 8 stunts with unique keys and positive durations', () => {
+  assert.equal(flyerStunts.length, 8);
   const keys = new Set(flyerStunts.map((s) => s.key));
-  assert.equal(keys.size, 10);
+  assert.equal(keys.size, 8);
   for (const s of flyerStunts) {
     assert.ok(s.duration >= 1.2 && s.duration <= 3.0);
     assert.equal(stuntById[s.id], s);

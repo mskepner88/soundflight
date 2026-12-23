@@ -77,3 +77,44 @@ test('/api/local-flights lists .flight files, pairs matching videos, respects ma
     await rm(videosDir, { recursive: true, force: true });
   }
 });
+
+test('SOUNDFLIGHT_ALLOWED_HOSTS permits explicitly allowlisted reverse-proxy Host & HTTPS Origin while rejecting unknown hosts', async () => {
+  const prevHosts = process.env.SOUNDFLIGHT_ALLOWED_HOSTS;
+  process.env.SOUNDFLIGHT_ALLOWED_HOSTS = 'studio.example.ts.net:4797';
+  const srv = serve(0, { warm() {}, stop() {} });
+  await new Promise((r) => srv.on('listening', r));
+  try {
+    const port = srv.address().port;
+    const { request } = await import('node:http');
+    const sendReq = (method, path, headers) =>
+      new Promise((resolveReq, rejectReq) => {
+        const req = request({ host: '127.0.0.1', port, method, path, headers }, (res) => {
+          res.resume();
+          res.on('end', () => resolveReq(res.statusCode));
+        });
+        req.on('error', rejectReq);
+        req.end();
+      });
+
+    assert.equal(await sendReq('GET', '/api/local-flights', { Host: 'studio.example.ts.net:4797' }), 200);
+    assert.equal(await sendReq('GET', '/api/local-flights', { Host: 'evil.example:4797' }), 403);
+    assert.equal(
+      await sendReq('POST', '/api/warm', {
+        Host: 'studio.example.ts.net:4797',
+        Origin: 'https://studio.example.ts.net:4797',
+      }),
+      200,
+    );
+    assert.equal(
+      await sendReq('POST', '/api/warm', {
+        Host: 'studio.example.ts.net:4797',
+        Origin: 'https://evil.example',
+      }),
+      403,
+    );
+  } finally {
+    srv.close();
+    if (prevHosts !== undefined) process.env.SOUNDFLIGHT_ALLOWED_HOSTS = prevHosts;
+    else delete process.env.SOUNDFLIGHT_ALLOWED_HOSTS;
+  }
+});

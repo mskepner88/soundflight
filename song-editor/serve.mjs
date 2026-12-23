@@ -85,14 +85,27 @@ async function body(req, limit) {
   return Buffer.concat(chunks);
 }
 
+function getAllowedHosts(loopbackHost) {
+  const allowed = new Set([loopbackHost]);
+  const extra = process.env.SOUNDFLIGHT_ALLOWED_HOSTS || '';
+  for (const h of extra.split(',')) {
+    const trimmed = h.trim().toLowerCase();
+    if (trimmed) allowed.add(trimmed);
+  }
+  return allowed;
+}
+
 // Tests can pass an ephemeral port (0) and a stand-in for speech and planning models.
 export function serve(port = 0, ai = planner, hue = createHueController()) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('Invalid loopback port');
   const server = createServer(async (req, res) => {
     const path = req.url.split('?')[0],
       file = resolve(root, path === '/' ? 'index.html' : path.slice(1)),
-      host = '127.0.0.1:' + server.address().port;
-    if (req.headers.host !== host || !file.startsWith(root)) return res.writeHead(403).end();
+      loopbackHost = '127.0.0.1:' + server.address().port,
+      reqHost = String(req.headers.host || '').toLowerCase(),
+      allowedHosts = getAllowedHosts(loopbackHost);
+    if (!allowedHosts.has(reqHost) || !file.startsWith(root)) return res.writeHead(403).end();
+    const host = reqHost;
     if (req.method === 'GET' && path === '/api/local-flights') {
       const dirs = getFlightDirs();
       if (!dirs.length) {
@@ -261,7 +274,9 @@ export function serve(port = 0, ai = planner, hue = createHueController()) {
       }
     }
     if (req.method === 'POST') {
-      if (req.headers.origin !== 'http://' + host) return res.writeHead(403).end();
+      const origin = String(req.headers.origin || '').toLowerCase();
+      const validOrigins = new Set(['http://' + host, 'https://' + host]);
+      if (!validOrigins.has(origin)) return res.writeHead(403).end();
       return api(path, req, res, ai, hue);
     }
     if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(403).end();

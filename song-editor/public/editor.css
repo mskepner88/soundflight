@@ -1872,30 +1872,40 @@ body.stage-video-blend #scene {
   top: 14px;
   right: 14px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
-  gap: 5px;
-  max-width: min(620px, calc(100% - 210px));
-  padding: 5px 6px;
+  gap: 4px;
+  max-width: calc(100% - 210px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 5px;
   border-radius: 12px;
-  background: rgba(14, 11, 24, 0.72);
-  border: 1px solid rgba(232, 121, 249, 0.24);
+  background: rgba(14, 11, 24, 0.78);
+  border: 1px solid rgba(232, 121, 249, 0.28);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
-.trick-bar[hidden] {
+.trick-bar::-webkit-scrollbar {
   display: none;
 }
+.trick-bar[hidden],
+body.jam-open .trick-bar,
+body.stage-video-backdrop .trick-bar {
+  display: none !important;
+}
 .trick-pill {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(24, 19, 40, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 19, 40, 0.88);
   color: #e9e4f5;
   font: 600 11.5px/1 var(--sans, system-ui, sans-serif);
+  white-space: nowrap;
   cursor: pointer;
   transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
