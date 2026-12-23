@@ -220,11 +220,23 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     const mult = multiplierFor(streak, overdrive);
     const acc = judged > 0 ? Math.round((accSum / judged) * 100) : 100;
     if ($('jam-score')) $('jam-score').textContent = Math.round(score).toLocaleString();
+    if ($('jam-m-score')) $('jam-m-score').textContent = Math.round(score).toLocaleString();
     if ($('jam-streak')) $('jam-streak').textContent = String(streak);
     if ($('jam-acc')) $('jam-acc').textContent = acc + '%';
     if ($('jam-mult')) {
       $('jam-mult').textContent = mult + 'x';
       $('jam-mult').classList.toggle('overdrive', overdrive);
+    }
+    if ($('jam-m-mult')) {
+      $('jam-m-mult').textContent = mult + 'x';
+      $('jam-m-mult').classList.toggle('overdrive', overdrive);
+    }
+    if ($('jam-m-od')) {
+      const mReady = !overdrive && starPower >= 50;
+      $('jam-m-od').disabled = !mReady;
+      $('jam-m-od').classList.toggle('ready', mReady);
+      $('jam-m-od').classList.toggle('active', overdrive);
+      $('jam-m-od').textContent = overdrive ? '2x ON' : mReady ? 'OVERDRIVE!' : `Star ${Math.floor(starPower)}%`;
     }
     if ($('jam-rock-fill')) {
       $('jam-rock-fill').style.height = Math.max(0, Math.min(100, rock)) + '%';
@@ -277,10 +289,12 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
   }
 
   function highwayGeom(w, h) {
-    const topY = h * 0.16;
-    const hitY = h * 0.84;
-    const topW = Math.min(w * 0.22, 180);
-    const botW = Math.min(w * 0.72, 560);
+    const touchEl = $('jam-touch-pads');
+    const touchVisible = Boolean(touchEl && getComputedStyle(touchEl).display !== 'none');
+    const topY = touchVisible ? h * 0.14 : h * 0.16;
+    const hitY = touchVisible ? h * 0.69 : h * 0.84;
+    const topW = Math.min(w * (touchVisible ? 0.34 : 0.22), 180);
+    const botW = Math.min(w * (touchVisible ? 0.92 : 0.72), 560);
     return { topY, hitY, topW, botW };
   }
 
@@ -500,6 +514,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
   function openJam() {
     if (open) return;
     open = true;
+    document.body.classList.add('jam-open');
     wasExpandedBeforeJam = document.body.classList.contains('expanded');
     if (!wasExpandedBeforeJam) $('expand')?.click();
     stopPlayback();
@@ -514,6 +529,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
   function closeJam() {
     if (!open) return;
     open = false;
+    document.body.classList.remove('jam-open');
     running = false;
     finished = false;
     overdrive = false;
@@ -922,6 +938,73 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     $('jam-replay').onclick = () => startJam();
     $('jam-back').onclick = () => closeJam();
     $('jam-overdrive-btn').onclick = () => activateOverdrive();
+    if ($('jam-m-od')) $('jam-m-od').onclick = () => activateOverdrive();
+
+    if ($('jam-share')) {
+      $('jam-share').onclick = async () => {
+        const diffLabel = difficultyConfig(prefs.difficulty).label;
+        const totalNotes = Math.max(1, states.length);
+        const accuracy = judged > 0 ? accSum / totalNotes : 0;
+        const hitCount = counts.PERFECT + counts.GREAT + counts.GOOD;
+        const fc = !failedOut && counts.MISS === 0 && hitCount === states.length && states.length > 0;
+        const grade = failedOut ? 'F' : gradeFor(accuracy, fc);
+        const starInfo = failedOut ? { count: 0, gold: false } : starsFor(accuracy, fc);
+        const starsText = '★'.repeat(starInfo.count) + '☆'.repeat(5 - starInfo.count);
+        const text =
+          `Soundflight Jam Mode · ${currentTitle()} (${diffLabel})\n` +
+          `Score: ${Math.round(score).toLocaleString()} · ${grade} · ${Math.round(accuracy * 100)}% · ${starsText}` +
+          `${fc ? ' · FULL COMBO!' : ''} · Max Streak: ${maxStreak}\n` +
+          `https://skeptacularapps.com/play/soundflight`;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: 'Soundflight Jam Mode Score', text });
+            notice('Shared score!');
+          } else if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            const btn = $('jam-share');
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => {
+              if (btn.textContent === 'Copied!') btn.textContent = prev;
+            }, 1800);
+            notice('Score copied to clipboard!');
+          }
+        } catch {
+          /* ignore */
+        }
+      };
+    }
+
+    const activePointers = new Map();
+    const padEls = document.querySelectorAll('.jam-pad[data-lane]');
+    for (const pad of padEls) {
+      const lane = Number(pad.dataset.lane);
+      pad.addEventListener('pointerdown', (e) => {
+        if (!open) return;
+        e.preventDefault();
+        try {
+          pad.setPointerCapture(e.pointerId);
+        } catch {
+          /* ignore */
+        }
+        activePointers.set(e.pointerId, lane);
+        pad.classList.add('pressed');
+        handleLaneDown(lane);
+      });
+      const release = (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        const l = activePointers.get(e.pointerId);
+        activePointers.delete(e.pointerId);
+        const stillHeld = [...activePointers.values()].includes(l);
+        if (!stillHeld) {
+          pad.classList.remove('pressed');
+          handleLaneUp(l);
+        }
+      };
+      pad.addEventListener('pointerup', release);
+      pad.addEventListener('pointercancel', release);
+      pad.addEventListener('lostpointercapture', release);
+    }
 
     // Capture keyboard events ahead of SoundFlight editor shortcuts while Jam Mode is open
     window.addEventListener(
