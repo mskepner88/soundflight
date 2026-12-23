@@ -7,43 +7,73 @@ export const presets = [
   ['Canyon', 'Fast flight through a winding mountain canyon with a narrow river at sunset'],
   ['Farm', 'Farm fields and red barns below the mountains at dawn'],
   ['Cloud Palace', 'Magical flight through glowing clouds, giant rainbows, and a floating unicorn crystal castle in the sky'],
+  ['Rainbow Road', 'Fast cosmic Mario Kart Rainbow Road highway twisting through outer space stars, neon arches, and ringed planets'],
+  ['Beach Flyover', 'Fast low military jet flyover along a sunlit tropical golden beach coastline with turquoise ocean, palm trees, and naval carrier'],
+  ['Cyberpunk', 'Neon cyberpunk synthwave megacity highway at midnight with glowing magenta and cyan skyscrapers and light arches'],
+  ['Volcano', 'Dramatic flight through a fiery obsidian volcano caldera canyon over a glowing molten lava river at twilight'],
+  ['Aurora Lagoon', 'Bioluminescent midnight ocean lagoon under glowing emerald and violet northern lights aurora with crystal spires'],
 ];
 export function describe(text) {
   const t = text.toLowerCase().trim();
   let seed = 2166136261;
   for (const c of t) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
+  const rainbowRoad = /\b(rainbow road|mario ?kart|star road|space highway|cosmic track)\b/.test(t);
+  const beachFlyover = !rainbowRoad && /\b(beach|coastline|shoreline|flyover|tropical|palm|surf|boardwalk|carrier)\b/.test(t);
+  const volcano = !rainbowRoad && !beachFlyover && /\b(volcan(o|ic)|lava|magma|caldera|obsidian|inferno)\b/.test(t);
+  const auroraLagoon =
+    !rainbowRoad && !beachFlyover && !volcano && /\b(aurora|northern lights|bioluminescent|lagoon|crystal spires?)\b/.test(t);
+  const cyberGrid =
+    !rainbowRoad && !beachFlyover && !volcano && !auroraLagoon && /\b(cyberpunk|synthwave|tron|vaporwave|neon highway)\b/.test(t);
   const city =
-    /\b(cit(y|ies)|urban|skyline|metropolis|skyscrapers?|downtown|cyberpunk|town|tokyo|manhattan|buildings?)\b/.test(
-      t,
-    );
-  const farm = /farm|barn|fields?|crops?|wheat|pasture|rural|countryside|meadow/.test(t);
+    !rainbowRoad &&
+    !beachFlyover &&
+    !volcano &&
+    !auroraLagoon &&
+    (cyberGrid ||
+      /\b(cit(y|ies)|urban|skyline|metropolis|skyscrapers?|downtown|town|tokyo|manhattan|buildings?)\b/.test(t));
+  const farm = !rainbowRoad && !beachFlyover && !volcano && !auroraLagoon && !city && /farm|barn|fields?|crops?|wheat|pasture|rural|countryside|meadow/.test(t);
   // Red rock by default. Green, snowy or granite canyons use gray stone.
-  const canyon = !city && !farm && /canyon|gorge|ravine|chasm/.test(t);
+  const canyon = !rainbowRoad && !beachFlyover && !auroraLagoon && !city && !farm && (volcano || /canyon|gorge|ravine|chasm/.test(t));
   const cloudPalace =
+    !rainbowRoad &&
+    !beachFlyover &&
+    !volcano &&
+    !auroraLagoon &&
     !city &&
     !farm &&
     !canyon &&
     /\b(clouds?|rainbows?|castles?|palaces?|magical|unicorn|fairy|sky kingdom|dreamland|heaven)\b/.test(t);
+  const special = rainbowRoad || beachFlyover || volcano || auroraLagoon || cyberGrid;
   const gray = /forest|pine|wood|tree|jungle|snow|winter|frozen|alpine|granite|gr[ae]y/.test(t);
-  const desert = !cloudPalace && (/desert|dunes?|sand|arid|mars/.test(t) || (/canyon|ravine/.test(t) && !(canyon && gray)));
-  const mountains = !cloudPalace && (canyon || /mountain|alpine|alps|peak|rocky|\bridge|cliff|canyon|valley/.test(t));
-  const forest = !cloudPalace && /forest|pine|wood|tree|jungle|rainforest/.test(t);
-  const water = !cloudPalace && /river|water|ocean|lake|canal|sea\b|coast|fjord|bay/.test(t);
-  const fallback = !(city || farm || desert || forest || water || mountains || cloudPalace || /hill/.test(t));
-  const time = /night|moon|stars?|neon|midnight|dark|cyberpunk/.test(t)
-    ? 'night'
-    : /sunset|dusk|golden|evening|twilight/.test(t)
-      ? 'sunset'
-      : /dawn|sunrise|morning/.test(t)
-        ? 'dawn'
-        : cloudPalace
-          ? 'magic'
-          : 'day';
-  const snow = !cloudPalace && /snow|arctic|winter|\bice\b|frozen/.test(t);
+  const desert = !cloudPalace && !special && (/desert|dunes?|sand|arid|mars/.test(t) || (/canyon|ravine/.test(t) && !(canyon && gray)));
+  const mountains = !cloudPalace && !rainbowRoad && !beachFlyover && !auroraLagoon && (canyon || /mountain|alpine|alps|peak|rocky|\bridge|cliff|canyon|valley/.test(t));
+  const forest = !cloudPalace && !special && /forest|pine|wood|tree|jungle|rainforest/.test(t);
+  const water = !cloudPalace && !rainbowRoad && !volcano && (beachFlyover || auroraLagoon || /river|water|ocean|lake|canal|sea\b|coast|fjord|bay/.test(t));
+  const fallback = !(special || city || farm || desert || forest || water || mountains || cloudPalace || /hill/.test(t));
+  const time = rainbowRoad
+    ? 'space'
+    : cyberGrid
+      ? 'cyber'
+      : volcano
+        ? 'volcano'
+        : auroraLagoon
+          ? 'aurora'
+          : beachFlyover
+            ? 'day'
+            : /night|moon|stars?|neon|midnight|dark/.test(t)
+              ? 'night'
+              : /sunset|dusk|golden|evening|twilight/.test(t)
+                ? 'sunset'
+                : /dawn|sunrise|morning/.test(t)
+                  ? 'dawn'
+                  : cloudPalace
+                    ? 'magic'
+                    : 'day';
+  const snow = !cloudPalace && !special && /snow|arctic|winter|\bice\b|frozen/.test(t);
   const channel =
-    cloudPalace || /dry|no (water|river)/.test(t)
+    cloudPalace || rainbowRoad || volcano || cyberGrid || /dry|no (water|river)/.test(t)
       ? 0
-      : /ocean|lake|sea\b|coast|fjord|bay/.test(t)
+      : beachFlyover || auroraLagoon || /ocean|lake|sea\b|coast|fjord|bay/.test(t)
         ? 55
         : water
           ? /wide|broad/.test(t)
@@ -56,21 +86,38 @@ export function describe(text) {
   const river = canyon ? Math.min(channel, channel > 18 ? 20 : 11) : channel;
   const density = /sparse|few|scattered/.test(t) ? 0.4 : /dense|thick|packed|lush/.test(t) ? 1.6 : 1;
   const trees =
-    cloudPalace || /treeless|no trees/.test(t)
+    cloudPalace || special || /treeless|no trees/.test(t)
       ? 0
       : density * (forest ? 1 : desert ? 0 : city ? 0.035 : farm ? 0.08 : 0.6);
-  const height = /\blow\b|skim|close to/.test(t) ? 8 : /high|above|aerial/.test(t) ? 45 : city ? 23 : cloudPalace ? 20 : 15;
+  const height = beachFlyover
+    ? 11
+    : rainbowRoad
+      ? 14
+      : /\blow\b|skim|close to/.test(t)
+        ? 8
+        : /high|above|aerial/.test(t)
+          ? 45
+          : city
+            ? 23
+            : cloudPalace
+              ? 20
+              : 15;
   const fog = /fog|mist|haze|rain|storm/.test(t);
   const labels = [
+    rainbowRoad && 'Rainbow Road',
+    beachFlyover && 'Beach Flyover',
+    cyberGrid && 'Cyberpunk',
+    volcano && 'Volcano Core',
+    auroraLagoon && 'Aurora Lagoon',
     cloudPalace && 'Cloud Palace',
     /hill/.test(t) && 'Hills',
-    city && 'City',
+    city && !cyberGrid && 'City',
     farm && 'Farmland',
-    canyon && 'Canyon',
+    canyon && !volcano && 'Canyon',
     desert && !canyon && 'Desert',
     mountains && !canyon && 'Peaks',
     forest && trees && 'Forest',
-    river && (channel > 40 && !canyon ? 'Lake' : 'River'),
+    river && !beachFlyover && !auroraLagoon && (channel > 40 && !canyon ? 'Lake' : 'River'),
     snow && 'Snow',
     fog && 'Mist',
     time,
@@ -78,6 +125,12 @@ export function describe(text) {
   return {
     text,
     seed,
+    rainbowRoad,
+    beachFlyover,
+    cyberGrid,
+    volcano,
+    auroraLagoon,
+    night: ['night', 'space', 'cyber', 'volcano', 'aurora'].includes(time),
     city,
     farm,
     desert,
@@ -95,9 +148,9 @@ export function describe(text) {
     fallback,
     autumn: /autumn|fall|orange trees/.test(t),
     winter: snow && (!mountains || /winter|arctic|frozen/.test(t)),
-    tall: /tall|tower|skyscraper/.test(t),
-    bend: (/straight/.test(t) ? 0 : /wind|twist|bend/.test(t) ? 1.3 : 0.85) * (canyon ? 1.35 : 1),
-    speed: /fast|rush|rapid/.test(t) ? 1.68 : /slow|gentle|drift/.test(t) ? 0.55 : 1,
+    tall: cyberGrid || /tall|tower|skyscraper/.test(t),
+    bend: (/straight/.test(t) ? 0 : rainbowRoad ? 1.25 : beachFlyover ? 0.48 : /wind|twist|bend/.test(t) ? 1.3 : 0.85) * (canyon ? 1.35 : 1),
+    speed: beachFlyover ? 1.55 : rainbowRoad ? 1.48 : /fast|rush|rapid/.test(t) ? 1.68 : /slow|gentle|drift/.test(t) ? 0.55 : 1,
     label: (fallback ? 'Unrecognized terrain · Hills · ' : '') + labels.filter(Boolean).join(' · '),
   };
 }
@@ -174,8 +227,25 @@ export function landscape(p) {
     return floor + h * wall(d - back) + rough + Math.min(rim, 200) * 0.3 * noise(x / 90, s / 90);
   }
   function ground(x, s) {
+    if (p.rainbowRoad) return -30;
     if (p.cloudPalace) {
       return -2 + 5.2 * noise(x * 0.022, s * 0.022) + 2.4 * noise(x * 0.07, s * 0.07);
+    }
+    if (p.beachFlyover) {
+      // Asymmetric coastline: sparkling open ocean on the left, golden sand beach & coastal hills on the right
+      const dx = x - path(s);
+      const shore = 8 + 7 * (noise(s / 62, 5) - 0.5);
+      if (dx < shore) return -2.2;
+      const inland = dx - shore;
+      if (inland < 34) return 0.12 + inland * 0.065 + 0.35 * noise(x * 0.08, s * 0.08);
+      const hill = inland - 34;
+      const n = noise(x * 0.015, s * 0.015);
+      return 2.35 + Math.min(hill, 220) * (0.14 + 0.32 * n * n);
+    }
+    if (p.auroraLagoon) {
+      const dx = Math.abs(x - path(s)) - 42;
+      if (dx < 0) return -2.5;
+      return 0.4 + Math.min(dx, 180) * 0.16 * (0.4 + noise(x * 0.025, s * 0.025));
     }
     if (p.canyon) return gorge(x, s);
     const edge = Math.abs(x - path(s)) - width(s);

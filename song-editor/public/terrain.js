@@ -57,9 +57,11 @@ function conifer(layers = 5, sides = 10) {
 function cliffMaterial(p) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
   const bands = (
-    p.desert
-      ? [0x96432d, 0xc26a40, 0xdb9c66, 0xa9512f, 0xe3b583]
-      : [0x5d626e, 0x7d8087, 0x969289, 0x6a6d74, 0xa7a49c]
+    p.volcano
+      ? [0x1c1418, 0x2c1b1d, 0x3b1f1a, 0x22181c, 0x4b241b]
+      : p.desert
+        ? [0x96432d, 0xc26a40, 0xdb9c66, 0xa9512f, 0xe3b583]
+        : [0x5d626e, 0x7d8087, 0x969289, 0x6a6d74, 0xa7a49c]
   ).map((c) => new T.Color(c));
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.bands = { value: bands };
@@ -131,7 +133,13 @@ export function terrain(p, land) {
     emissiveIntensity: p.time === 'night' ? 0.82 : 0.38,
   });
   const stone = new T.IcosahedronGeometry(1, 0);
-  const puff = p.cloudPalace ? new T.IcosahedronGeometry(1, 2) : null;
+  const puff = p.cloudPalace || p.rainbowRoad ? new T.IcosahedronGeometry(1, 2) : null;
+  const planetRingGeo = p.rainbowRoad ? new T.TorusGeometry(1.75, 0.16, 8, 36) : null;
+  const rrMat = p.rainbowRoad
+    ? new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: 0.92, fog: false })
+    : null;
+  const archGeo = p.rainbowRoad || p.cyberGrid ? new T.TorusGeometry(20, 0.55, 8, 36, Math.PI) : null;
+  const crystalGeo = p.auroraLagoon || p.volcano ? new T.ConeGeometry(0.55, 1, 6) : null;
   const rainbowBands = p.cloudPalace
     ? [0xff5978, 0xff9f43, 0xffe66d, 0x55efc4, 0x54a0ff, 0xb983ff].map((hex, i) => ({
         geo: new T.TorusGeometry(34 + i * 1.35, 0.72, 10, 48, Math.PI),
@@ -141,11 +149,25 @@ export function terrain(p, land) {
   const boulder = p.canyon ? new T.IcosahedronGeometry(1, 1) : null,
     cliff = p.canyon ? cliffMaterial(p) : null;
   const soil = new T.Color(
-    p.cloudPalace ? 0xfff5fb : p.winter ? 0xe5ecfa : p.desert ? 0xc48751 : p.autumn ? 0xb99349 : 0x6a803e,
+    p.cloudPalace
+      ? 0xfff5fb
+      : p.volcano
+        ? 0x1d161a
+        : p.auroraLagoon
+          ? 0x112030
+          : p.beachFlyover
+            ? 0x458b42
+            : p.winter
+              ? 0xe5ecfa
+              : p.desert
+                ? 0xc48751
+                : p.autumn
+                  ? 0xb99349
+                  : 0x6a803e,
   );
-  const rock = new T.Color(p.desert ? 0xad5b3f : 0x666779),
+  const rock = new T.Color(p.volcano ? 0x2b1d1e : p.desert ? 0xad5b3f : 0x666779),
     ice = new T.Color(0xf4f5ff);
-  const beach = new T.Color(p.winter ? 0xffffff : 0xb99c73);
+  const beach = new T.Color(p.beachFlyover ? 0xf2d391 : p.auroraLagoon ? 0x143342 : p.winter ? 0xffffff : 0xb99c73);
   const color = new T.Color(),
     dummy = new T.Object3D();
   const offsets = [0];
@@ -178,6 +200,27 @@ export function terrain(p, land) {
         if (p.cloudPalace) {
           color.lerp(ice, 0.55 + detail * 0.4);
           if (noise(x * 0.04, s * 0.04) > 0.55) color.lerp(new T.Color(0xffd6f0), 0.35);
+          colors.push(...color.toArray());
+          const i = vertices.length / 3 - 1;
+          if (row > -extra && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
+          continue;
+        }
+        if (p.beachFlyover) {
+          const shore = 8 + 7 * (noise(s / 62, 5) - 0.5);
+          const inland = dx - shore;
+          if (inland < 2.2) color.set(0xf5fbff);
+          else if (inland < 32) color.set(0xf2d391);
+          else color.copy(soil).lerp(beach, Math.max(0, 1 - (inland - 32) / 14));
+          color.multiplyScalar(0.84 + detail * 0.24);
+          colors.push(...color.toArray());
+          const i = vertices.length / 3 - 1;
+          if (row > -extra && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
+          continue;
+        }
+        if (p.auroraLagoon) {
+          color.copy(y < 1.2 ? beach : soil);
+          if (y < 0.8) color.lerp(new T.Color(0x22e3d4), 0.35);
+          color.multiplyScalar(0.65 + detail * 0.35);
           colors.push(...color.toArray());
           const i = vertices.length / 3 - 1;
           if (row > -extra && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
@@ -225,8 +268,221 @@ export function terrain(p, land) {
     }
     const box = (...a) => put(cube, solid, ...a);
     const lamp = (...a) => put(cube, glow, ...a);
-    const groundMesh = surface(index);
-    group.add(groundMesh);
+    const groundMesh = p.rainbowRoad ? null : surface(index);
+    if (groundMesh) group.add(groundMesh);
+
+    // 1. RAINBOW ROAD (Mario Kart cosmic prismatic skyway)
+    if (p.rainbowRoad) {
+      const rrCols = 14;
+      const rrRows = 32;
+      const halfW = 13.5;
+      const stripeHex = [0xff2e63, 0xff8c24, 0xffe63b, 0x2ce878, 0x24e1ff, 0x4b7bff, 0xb84dff];
+      const verts = [],
+        colsArr = [],
+        idxArr = [];
+      for (let r = 0; r <= rrRows; r++) {
+        const s = start + (r / rrRows) * span;
+        const cx = path(s);
+        const roadY = 2.6 + Math.sin(s * 0.025) * 1.9 + Math.sin(s * 0.009) * 1.3;
+        const slope = (path(s + 4) - path(s - 4)) / 8;
+        const bank = T.MathUtils.clamp(-slope * 0.22, -0.32, 0.32);
+        for (let c = 0; c <= rrCols; c++) {
+          const u = c / rrCols;
+          const ox = (u - 0.5) * 2 * halfW;
+          verts.push(cx + ox * Math.cos(bank), roadY + ox * Math.sin(bank), -s);
+          const band = Math.min(6, Math.floor(u * 7));
+          const col = new T.Color(stripeHex[band]);
+          // Shimmering grid checker along the highway
+          if ((r + c) % 4 === 0) col.lerp(new T.Color(0xffffff), 0.28);
+          colsArr.push(col.r, col.g, col.b);
+          const vi = r * (rrCols + 1) + c;
+          if (r > 0 && c > 0) idxArr.push(vi - rrCols - 2, vi - rrCols - 1, vi, vi - rrCols - 2, vi, vi - 1);
+        }
+      }
+      const rrGeo = new T.BufferGeometry();
+      rrGeo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+      rrGeo.setAttribute('color', new T.Float32BufferAttribute(colsArr, 3));
+      rrGeo.setIndex(idxArr);
+      group.add(new T.Mesh(rrGeo, rrMat));
+
+      // Sparkling gold edge guardrails + glowing boost chevrons on the highway
+      for (let k = 0; k < span; k += 6) {
+        const s = start + k;
+        const cx = path(s);
+        const ry = 2.9 + Math.sin(s * 0.025) * 1.9 + Math.sin(s * 0.009) * 1.3;
+        const yaw = -Math.atan((path(s + 3) - path(s - 3)) / 6);
+        for (const side of [-1, 1]) {
+          lamp(cx + side * (halfW + 0.4), ry, s, 0.42, 0.42, 5.4, k % 12 === 0 ? 0xffffff : 0xffe66d, yaw);
+        }
+        if (k % 24 === 0) {
+          lamp(cx, ry - 0.12, s, 7.5, 0.14, 1.5, 0x38e8ff, yaw);
+          lamp(cx, ry - 0.1, s + 2.2, 5.2, 0.14, 1.2, 0xffe66d, yaw);
+        }
+      }
+
+      // Giant neon starlight archways spanning Rainbow Road
+      for (const frac of [0.25, 0.75]) {
+        const s = start + span * frac;
+        const ry = 2.6 + Math.sin(s * 0.025) * 1.9 + Math.sin(s * 0.009) * 1.3;
+        const archMat = new T.MeshBasicMaterial({
+          color: frac < 0.5 ? 0xffe66d : 0x38e8ff,
+          transparent: true,
+          opacity: 0.88,
+          fog: false,
+        });
+        const arch = new T.Mesh(archGeo, archMat);
+        arch.position.set(path(s), ry - 1, -s);
+        arch.rotation.y = -Math.atan((path(s + 6) - path(s - 6)) / 12);
+        group.add(arch);
+      }
+
+      // Ringed cosmic planets & glowing floating stars flanking the track
+      for (const side of [-1, 1]) {
+        if (rand() < 0.65) {
+          const s = start + 18 + rand() * 64;
+          const px = path(s) + side * (55 + rand() * 95);
+          const py = 12 + rand() * 44;
+          const pr = 9 + rand() * 14;
+          const pCol = [0xff6b9d, 0x6c5ce7, 0x00d2d3, 0xff9f43, 0xa29bfe][Math.floor(rand() * 5)];
+          put(puff, solid, px, py, s, pr, pr, pr, pCol, rand() * 6);
+          const ring = new T.Mesh(
+            planetRingGeo,
+            new T.MeshBasicMaterial({ color: 0xffe680, transparent: true, opacity: 0.62, side: T.DoubleSide, fog: false }),
+          );
+          ring.position.set(px, py, -s);
+          ring.scale.setScalar(pr);
+          ring.rotation.set(1.2, rand() * 3, 0.35);
+          group.add(ring);
+        }
+      }
+      for (let i = 0; i < 36; i++) {
+        const s = start + span * rand();
+        const side = rand() < 0.5 ? -1 : 1;
+        const x = path(s) + side * (22 + rand() * 110);
+        const y = -8 + rand() * 52;
+        const sc = 0.7 + rand() * 1.6;
+        lamp(x, y, s, sc, sc, sc, [0xffe66d, 0xff6b9d, 0x38e8ff, 0xc084fc][i % 4]);
+      }
+    }
+
+    // 2. BEACH FLYOVER (Military jet low pass along tropical coastline, palms, umbrellas, piers, naval carrier)
+    if (p.beachFlyover) {
+      // Leaning tropical palm trees + colorful beach umbrellas on the golden sand (right side)
+      for (let i = 0; i < 38; i++) {
+        const s = start + span * rand();
+        const shore = 8 + 7 * (noise(s / 62, 5) - 0.5);
+        const inland = 12 + rand() * 34;
+        const x = path(s) + shore + inland;
+        const y = ground(x, s);
+        const h = 6.5 + rand() * 4.5;
+        const lean = (rand() - 0.35) * 0.28;
+        put(cylinder, solid, x, y + h * 0.5, s, 0.58, h, 0.58, 0x8b6239, 0, lean);
+        const topX = x - Math.sin(lean) * h * 0.55;
+        const topY = y + h * 0.96;
+        for (let f = 0; f < 5; f++) {
+          const ang = (f / 5) * Math.PI * 2 + rand() * 0.4;
+          box(topX + Math.cos(ang) * 2.1, topY + 0.15, s + Math.sin(ang) * 2.1, 4.2, 0.24, 1.35, f % 2 ? 0x2d8a47 : 0x3da355, ang, -0.25);
+        }
+      }
+      // Vibrant beach umbrellas along the sandy strip
+      for (let i = 0; i < 24; i++) {
+        const s = start + span * rand();
+        const shore = 8 + 7 * (noise(s / 62, 5) - 0.5);
+        const x = path(s) + shore + 4 + rand() * 16;
+        const y = ground(x, s);
+        const uCol = [0xff4d6d, 0x00b4d8, 0xffbe0b, 0xff7b00, 0x8338ec, 0xf8fafc][i % 6];
+        put(cylinder, solid, x, y + 1.1, s, 0.12, 2.2, 0.12, 0xe2e8f0);
+        put(crown, solid, x, y + 2.35, s, 3.6, 1.05, 3.6, uCol);
+      }
+      // Wooden boardwalk piers jutting into the turquoise surf
+      if (index % 2 === 0) {
+        const s = start + span * 0.45;
+        const shore = 8 + 7 * (noise(s / 62, 5) - 0.5);
+        const px = path(s) + shore - 6;
+        box(px, 1.6, s, 26, 0.45, 5.2, 0x9b7148);
+        for (let pIdx = -10; pIdx <= 10; pIdx += 5) {
+          box(px + pIdx, 0.2, s - 2.1, 0.45, 3.0, 0.45, 0x5c4028);
+          box(px + pIdx, 0.2, s + 2.1, 0.45, 3.0, 0.45, 0x5c4028);
+        }
+      }
+      // Naval Aircraft Carrier cruising offshore on the ocean side (left)!
+      if (index % 3 === 1) {
+        const s = start + span * 0.5;
+        const cx = path(s) - 46;
+        box(cx, 2.4, s, 16, 4.8, 56, 0x5d6878);
+        box(cx, 5.0, s, 21, 0.7, 62, 0x3b4454);
+        box(cx + 8.2, 8.8, s - 6, 4.2, 7.2, 14, 0x6e7b8c);
+        lamp(cx, 5.45, s, 0.65, 0.08, 54, 0xfff4c2);
+        lamp(cx - 5.5, 5.45, s, 0.35, 0.08, 50, 0xffd166);
+        lamp(cx + 8.2, 13.0, s - 6, 0.7, 0.7, 0.7, 0xff3b30);
+        // White ocean wake trailing behind the carrier
+        lamp(cx, 0.18, s + 38, 12, 0.08, 22, 0xe8f9ff);
+      } else if (rand() < 0.75) {
+        // Sleek white yachts out on the sparkling ocean
+        const s = start + 24 + rand() * 52;
+        const yx = path(s) - (20 + rand() * 48);
+        box(yx, 0.85, s, 3.2, 1.4, 9.5, 0xf8fafc);
+        box(yx, 2.0, s + 1.0, 2.2, 1.1, 4.2, 0xe2e8f0);
+        lamp(yx, 0.14, s + 8.5, 2.0, 0.08, 7.0, 0xe8f9ff);
+      }
+    }
+
+    // 3. CYBERPUNK SYNTHWAVE HIGHWAY (neon grid freeway + overhead laser portals)
+    if (p.cyberGrid) {
+      for (let k = 0; k < span; k += 6) {
+        const s = start + k;
+        const cx = path(s);
+        const yaw = -Math.atan((path(s + 3) - path(s - 3)) / 6);
+        lamp(cx, 0.16, s, 11.5, 0.06, 0.35, 0xff2ec4, yaw);
+        for (const side of [-1, 1]) {
+          lamp(cx + side * 6.0, 1.15, s, 0.22, 0.14, 5.6, 0x38e8ff, yaw);
+        }
+      }
+      const sArch = start + span * 0.5;
+      const cyberArch = new T.Mesh(
+        archGeo,
+        new T.MeshBasicMaterial({ color: index % 2 === 0 ? 0xff2ec4 : 0x38e8ff, transparent: true, opacity: 0.84, fog: false }),
+      );
+      cyberArch.position.set(path(sArch), 0.5, -sArch);
+      cyberArch.rotation.y = -Math.atan((path(sArch + 6) - path(sArch - 6)) / 12);
+      group.add(cyberArch);
+    }
+
+    // 4. VOLCANO CORE (blazing molten lava river + obsidian spires + rising embers)
+    if (p.volcano) {
+      for (let k = 0; k < span; k += 4) {
+        const s = start + k;
+        const cx = path(s);
+        const yaw = -Math.atan((path(s + 3) - path(s - 3)) / 6);
+        const lw = 12 + 3.5 * Math.sin(s * 0.08);
+        lamp(cx, 0.45, s, lw, 0.25, 4.4, 0xff4500, yaw);
+        lamp(cx + Math.sin(s * 0.15) * 2.5, 0.62, s, lw * 0.38, 0.22, 4.2, 0xffb703, yaw);
+        if (k % 12 === 0) lamp(cx, 0.72, s, lw * 0.18, 0.2, 3.0, 0xfff3b0, yaw);
+      }
+      for (let i = 0; i < 24; i++) {
+        const s = start + span * rand();
+        const side = rand() < 0.5 ? -1 : 1;
+        const x = path(s) + side * (foot(s, side) - 1.5);
+        const y = ground(x, s);
+        const h = 8 + rand() * 18;
+        put(crystalGeo, solid, x, y + h * 0.45, s, 3.2, h, 3.2, 0x22161b);
+        lamp(x, y + h * 0.15 + rand() * 14, s, 0.65, 0.65, 0.65, i % 2 ? 0xff6b00 : 0xffd166);
+      }
+    }
+
+    // 5. AURORA LAGOON (bioluminescent crystal spires & glowing floating orbs)
+    if (p.auroraLagoon) {
+      for (let i = 0; i < 28; i++) {
+        const s = start + span * rand();
+        const side = rand() < 0.5 ? -1 : 1;
+        const x = path(s) + side * (36 + rand() * 68);
+        const y = ground(x, s);
+        const h = 10 + rand() * 24;
+        const cCol = [0x22e3d4, 0x8b5cf6, 0x38bdf8, 0x34d399][i % 4];
+        put(crystalGeo, glow, x, y + h * 0.45, s, 3.4, h, 3.4, cCol, rand() * 3, (rand() - 0.5) * 0.25);
+        lamp(x - side * 8, 1.4 + rand() * 10, s, 1.1, 1.1, 1.1, cCol);
+      }
+    }
     if (p.cloudPalace) {
       // Billowing sunlit cloud banks floating along both sides and underneath the sky road
       for (let i = 0; i < 65; i++) {
@@ -449,8 +705,13 @@ export function terrain(p, land) {
       }
     };
     group.release = () => {
-      groundMesh.geometry.dispose();
-      group.children.forEach((mesh) => mesh.dispose?.());
+      groundMesh?.geometry.dispose();
+      group.children.forEach((mesh) => {
+        if (mesh !== groundMesh && mesh.geometry && ![cube, pine, farPine, stone, puff, boulder, cylinder, crown, planetRingGeo, archGeo, crystalGeo].includes(mesh.geometry)) {
+          mesh.geometry.dispose?.();
+        }
+        mesh.dispose?.();
+      });
       group.removeFromParent();
     };
     return group;
@@ -458,7 +719,7 @@ export function terrain(p, land) {
   return {
     build,
     dispose() {
-      for (const obj of [cube, pine, farPine, stone, puff, boulder, cliff, cylinder, crown, terrainMat, solid, glow, tower, facade])
+      for (const obj of [cube, pine, farPine, stone, puff, boulder, cliff, cylinder, crown, planetRingGeo, rrMat, archGeo, crystalGeo, terrainMat, solid, glow, tower, facade])
         obj?.dispose();
       for (const b of rainbowBands) {
         b.geo.dispose();

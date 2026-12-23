@@ -18,6 +18,11 @@ test('quick worlds have distinct, recognized scenery', () => {
   assert.ok(kinds.Canyon.canyon && kinds.Canyon.river && kinds.Canyon.time === 'sunset');
   assert.ok(kinds.Farm.farm && !kinds.Farm.canyon && kinds.Farm.time === 'dawn');
   assert.ok(kinds['Cloud Palace'].cloudPalace && kinds['Cloud Palace'].time === 'magic');
+  assert.ok(kinds['Rainbow Road'].rainbowRoad && kinds['Rainbow Road'].time === 'space');
+  assert.ok(kinds['Beach Flyover'].beachFlyover && kinds['Beach Flyover'].river && kinds['Beach Flyover'].time === 'day');
+  assert.ok(kinds.Cyberpunk.cyberGrid && kinds.Cyberpunk.city && kinds.Cyberpunk.time === 'cyber');
+  assert.ok(kinds.Volcano.volcano && kinds.Volcano.canyon && kinds.Volcano.time === 'volcano');
+  assert.ok(kinds['Aurora Lagoon'].auroraLagoon && kinds['Aurora Lagoon'].river && kinds['Aurora Lagoon'].time === 'aurora');
 });
 
 test('canyons choose stone by description and leave cities and valleys alone', () => {

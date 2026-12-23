@@ -593,13 +593,15 @@ body.split {
   position: absolute;
   top: 50px;
   left: 20px;
+  right: 20px;
   z-index: 2;
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 #worlds button {
-  padding: 5px 11px;
-  font-size: 12px;
+  padding: 4px 9px;
+  font-size: 11.5px;
   background: #0b111ec9;
   backdrop-filter: blur(16px);
   border-color: #ffffff2a;
