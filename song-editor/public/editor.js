@@ -285,10 +285,17 @@ function change(fn, { mix = false, center = false } = {}) {
 }
 function transport() {
   const playing = player.playing;
+  const iconPath = playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8Z';
   $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
-  $('play')
-    .querySelector('path')
-    .setAttribute('d', playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8Z');
+  $('play').querySelector('path').setAttribute('d', iconPath);
+  const sp = $('sky-play');
+  if (sp) {
+    sp.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    sp.classList.toggle('playing', playing);
+    sp.querySelector('path')?.setAttribute('d', iconPath);
+    const lbl = sp.querySelector('span');
+    if (lbl) lbl.textContent = playing ? 'Pause' : 'Play';
+  }
   if (!playing) sky.clear();
   hueSync.setPlaying(playing);
 }
@@ -307,12 +314,14 @@ async function toggle() {
   if (busy || $('play').disabled) return;
   if (player.playing) return pause();
   $('play').disabled = true;
+  if ($('sky-play')) $('sky-play').disabled = true;
   try {
     await player.play(song, assets);
   } catch (e) {
     notice(e.message);
   } finally {
     $('play').disabled = false;
+    if ($('sky-play')) $('sky-play').disabled = false;
     transport();
   }
 }
@@ -539,6 +548,7 @@ function incoming(project, { confirmReplace = true } = {}) {
   return true;
 }
 $('play').onclick = toggle;
+if ($('sky-play')) $('sky-play').onclick = toggle;
 $('stop').onclick = () => seek(0);
 $('undo').onclick = () => history(undo, redo);
 $('redo').onclick = () => history(redo, undo);

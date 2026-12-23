@@ -258,6 +258,30 @@ label select {
   font-weight: 560;
   line-height: 1;
 }
+.glass button#sky-play {
+  background: linear-gradient(135deg, #9333ea, #c026d3);
+  border-color: #f5d0fe;
+  color: #ffffff;
+  font-weight: 700;
+  gap: 5px;
+  padding: 0 11px;
+}
+.glass button#sky-play:hover {
+  background: linear-gradient(135deg, #a855f7, #d946ef);
+  border-color: #ffffff;
+}
+.glass button#sky-play.playing {
+  background: linear-gradient(135deg, #0d9488, #2dd4bf);
+  border-color: #ccfbf1;
+  color: #051311;
+}
+.glass button#sky-play svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+  stroke: none;
+  flex: none;
+}
 .glass button#jam-btn {
   background: linear-gradient(135deg, #0d9488, #2dd4bf);
   border-color: #99f6e4;
