@@ -1024,15 +1024,17 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
           startJam();
           return;
         }
+        if (!running && !$('jam-start-card').hidden && (e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          startJam();
+          return;
+        }
         if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Enter' || e.code === 'KeyB') && !e.repeat) {
           if (running) {
             e.preventDefault();
             e.stopImmediatePropagation();
             activateOverdrive();
-          } else if (!$('jam-start-card').hidden && e.code === 'Enter') {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            startJam();
           }
           return;
         }
