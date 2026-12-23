@@ -756,6 +756,14 @@ function updateLyricOverlay(now) {
   }
   const hit = activeLyric(lyricCues, now, l.offset);
   if (!hit?.text) {
+    const first = lyricCues.find((c) => c.text);
+    if (!player.playing && first && now <= first.start) {
+      currentLyric = null;
+      stage.hidden = false;
+      if ($('lyric-main').textContent !== first.text) $('lyric-main').textContent = first.text;
+      if ($('lyric-next').textContent !== 'Lyrics synced · press Play') $('lyric-next').textContent = 'Lyrics synced · press Play';
+      return;
+    }
     currentLyric = null;
     stage.hidden = true;
     return;

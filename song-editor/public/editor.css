@@ -873,10 +873,10 @@ nav {
   transition: opacity 0.18s ease;
 }
 .lyric-stage.pos-bottom {
-  bottom: calc(var(--sky-controls-h, 132px) + 28px);
+  bottom: clamp(72px, calc(var(--sky-controls-h, 128px) + 20px), calc(100% - 110px));
 }
 .split .lyric-stage.pos-bottom {
-  bottom: calc(var(--sky-controls-h, 152px) + 28px);
+  bottom: clamp(104px, calc(var(--sky-controls-h, 148px) + 20px), calc(100% - 110px));
 }
 .lyric-stage.pos-center {
   top: 50%;
