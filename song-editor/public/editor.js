@@ -524,7 +524,7 @@ function download(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-function incoming(project, { confirmReplace = true } = {}) {
+function incoming(project, { confirmReplace = true, persist = true } = {}) {
   if (
     confirmReplace &&
     !confirm(
@@ -533,6 +533,7 @@ function incoming(project, { confirmReplace = true } = {}) {
   )
     return false;
   pause();
+  assets.clear();
   song = project.song;
   assets = project.assets;
   si = ti = 0;
@@ -543,7 +544,11 @@ function incoming(project, { confirmReplace = true } = {}) {
   $('lanes').scrollLeft = 0;
   hasBackup = true;
   render(true);
-  save();
+  if (persist) save();
+  else {
+    pending = false;
+    status('Library song');
+  }
   jamMode.reloadSong?.();
   return true;
 }
@@ -1484,11 +1489,16 @@ function syncLocalFlightSelection() {
 async function loadLocalFlight(item) {
   if (!item || busy) return;
   await task(`Loading ${item.label}…`, async () => {
+    // Release previous song's decoded PCM & video buffers before decoding the next song to halve peak RAM.
+    pause();
+    stageVideo.clear();
+    undo.length = redo.length = 0;
+    assets.clear();
     const res = await fetch(item.url.replace(/^\//, './'), { cache: 'no-store' });
     if (!res.ok) throw Error(`Could not load ${item.label} (HTTP ${res.status}).`);
     const blob = await res.blob();
     const project = await openSong(blob);
-    incoming(project, { confirmReplace: false });
+    incoming(project, { confirmReplace: false, persist: false });
     activeLocalFlight = item.file;
     try {
       sessionStorage.setItem(localFlightKey, activeLocalFlight);

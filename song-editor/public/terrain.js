@@ -706,11 +706,17 @@ export function terrain(p, land) {
     };
     group.release = () => {
       groundMesh?.geometry.dispose();
-      group.children.forEach((mesh) => {
-        if (mesh !== groundMesh && mesh.geometry && ![cube, pine, farPine, stone, puff, boulder, cylinder, crown, planetRingGeo, archGeo, crystalGeo].includes(mesh.geometry)) {
+      const sharedGeos = new Set([cube, pine, farPine, stone, puff, boulder, cylinder, crown, planetRingGeo, archGeo, crystalGeo, ...rainbowBands.map((b) => b.geo)]);
+      const sharedMats = new Set([terrainMat, solid, glow, tower, rrMat, cliff, ...rainbowBands.map((b) => b.mat)]);
+      group.traverse((mesh) => {
+        if (mesh === group) return;
+        if (mesh !== groundMesh && mesh.geometry && !sharedGeos.has(mesh.geometry)) {
           mesh.geometry.dispose?.();
         }
-        mesh.dispose?.();
+        if (mesh.material && !sharedMats.has(mesh.material)) {
+          mesh.material.dispose?.();
+        }
+        if (mesh.isInstancedMesh) mesh.dispose?.();
       });
       group.removeFromParent();
     };

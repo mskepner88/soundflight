@@ -41,13 +41,13 @@ export async function unpack(blob) {
   if (offset !== blob.size) bad();
   return { song, assets };
 }
+let decodeCtx = null;
 export async function decode(blob) {
-  // No speaker context is created for imports.
-  const ctx = new OfflineAudioContext(2, 1, 44100);
+  // Reuse one offline context for decoding so switching songs never leaks AudioContexts.
+  if (!decodeCtx) decodeCtx = new OfflineAudioContext(2, 1, 44100);
   const data = await blob.arrayBuffer();
-  const copy = new Blob([data], { type: blob.type });
-  const buffer = await ctx.decodeAudioData(data);
-  return { buffer, blob: copy };
+  const buffer = await decodeCtx.decodeAudioData(data);
+  return { buffer, blob };
 }
 export async function openSong(blob) {
   const { song, assets } = await unpack(blob);
