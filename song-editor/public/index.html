@@ -100,9 +100,14 @@
             Reset view</button
           ><button id="auto-pan" aria-pressed="false" title="Auto-pan camera 360 around flyer (O)" hidden>
             Auto pan</button
+          ><button id="lyrics-btn" title="Show or edit on-screen lyrics">Lyrics</button
           ><button id="flyer-btn" title="Add or customize a flying character">Flyer</button
           ><button id="expand">Expand flight</button>
         </div>
+      </div>
+      <div id="lyric-stage" class="lyric-stage pos-bottom size-md style-cinema" aria-live="polite" hidden>
+        <div id="lyric-main" class="lyric-main"></div>
+        <div id="lyric-next" class="lyric-next"></div>
       </div>
       <span id="land"></span>
       <div id="rec-bar" class="rec-bar" hidden>
@@ -258,6 +263,49 @@
         </div>
       </section>
     </main>
+    <dialog id="lyrics-dialog">
+      <form method="dialog"><button>Close</button></form>
+      <h2>On-screen lyrics</h2>
+      <p class="dim">
+        Paste plain lyrics (with optional <code>[Verse]</code> / <code>[Chorus]</code> / <code>[Instrumental Drop]</code>
+        tags) or timestamped <code>[00:15.0]</code> LRC lines. Active lyrics appear in the flight pane and in exported
+        videos.
+      </p>
+      <div class="render-options flyer-options">
+        <label class="flyer-check"
+          >Show lyrics on flight screen
+          <input id="lyrics-show" type="checkbox" checked />
+        </label>
+        <label
+          >Style
+          <select id="lyrics-style"></select>
+        </label>
+        <label
+          >Size
+          <select id="lyrics-size"></select>
+        </label>
+        <label
+          >Position
+          <select id="lyrics-pos"></select>
+        </label>
+        <label
+          >Sync offset <strong id="lyrics-offset-val">0.0s</strong>
+          <input id="lyrics-offset" type="range" min="-15" max="15" step="0.25" />
+        </label>
+      </div>
+      <textarea
+        id="lyrics-text"
+        rows="9"
+        maxlength="12000"
+        placeholder="[00:12.0] Paste timestamped LRC or plain lyrics here…"
+        aria-label="Song lyrics"
+      ></textarea>
+      <div class="row flyer-bar">
+        <button type="button" id="lyrics-clear">Clear</button>
+        <div class="grow"></div>
+        <button type="button" id="lyrics-apply" class="gold">Apply lyrics</button>
+      </div>
+    </dialog>
     <dialog id="flyer-dialog">
       <form method="dialog"><button>Close</button></form>
       <h2>Flying characters</h2>

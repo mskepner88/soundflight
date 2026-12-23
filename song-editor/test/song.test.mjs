@@ -18,6 +18,7 @@ import {
 import { pack, unpack } from '../public/storage.js';
 import { midi } from '../public/midi.js';
 import { describeFlyer } from '../public/flyer-spec.js';
+import { parseLyrics, activeLyric } from '../public/lyrics.js';
 
 function fixture() {
   const s = fresh();
@@ -291,4 +292,19 @@ test('flyer prompt parser and song.flyer validation support presets and custom d
   }
   s.flyer.scale = 9;
   assert.throws(() => validate(s));
+
+  const timed = parseLyrics('[00:05.0] First line\n[00:10.5] Second line', 30);
+  assert.equal(timed.length, 2);
+  assert.equal(activeLyric(timed, 6.0).text, 'First line');
+  assert.equal(activeLyric(timed, 6.0).next, 'Second line');
+  assert.equal(activeLyric(timed, 12.0).text, 'Second line');
+
+  const plain = parseLyrics('[Intro]\n[Verse 1]\nHello world\nFlying high\n[Instrumental Drop]\n[Outro]\nSo free', 60);
+  assert.equal(plain.length, 3);
+
+  const s2 = fixture();
+  s2.lyrics = { text: '[00:01.0] Hello', show: true, style: 'glow', size: 'lg', position: 'center', offset: -0.5 };
+  validate(s2);
+  s2.lyrics.offset = 99;
+  assert.throws(() => validate(s2));
 });

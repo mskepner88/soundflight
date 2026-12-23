@@ -22,6 +22,7 @@ import {
   visualPreset,
   resolveVisual,
   resolveFlyer,
+  resolveLyrics,
 } from './song.js';
 import { database, pack, openSong, decode } from './storage.js';
 import { Transport, output, safeName } from './engine.js';
@@ -30,6 +31,7 @@ import { hues } from './flight.js';
 import { presets } from './landscape.js';
 import { flyerPresets, flyerFormations, flyerTrails } from './flyer-spec.js';
 import { createVideoRecorder, videoAspects } from './record.js';
+import { parseLyrics, activeLyric, lyricStyles, lyricSizes, lyricPositions } from './lyrics.js';
 import { talk } from './talk.js';
 import { timeline } from './timeline.js';
 import { piano } from './roll.js';
@@ -50,7 +52,9 @@ let revision = 0,
   hasBackup = true,
   synthVisualsOpen = false,
   deepVisualsOpen = false,
-  videoRec = null;
+  videoRec = null,
+  lyricCues = [],
+  currentLyric = null;
 const undo = [],
   redo = [];
 const wide = matchMedia('(min-width: 1040px)');
@@ -353,6 +357,7 @@ function render(center = false) {
   sectionControls();
   sky.change(song.world);
   syncFlyer();
+  syncLyrics();
   arrangement();
   editor(center);
   if (center) rollHead?.((player.current - map.sections[si].sec) / map.spb, true);
@@ -391,6 +396,7 @@ function frame() {
   }
   const metrics = player.sample();
   $('level').style.width = Math.min(100, metrics.rms * 240) + '%';
+  updateLyricOverlay(now);
   sky.draw(clock, player.playing, metrics, song.speed);
   if (videoRec?.active) {
     videoRec.drawFrame();
@@ -507,6 +513,7 @@ $('export-video').onclick = async () => {
       title: song.title,
       aspect,
       showTitle,
+      getLyric: () => currentLyric,
       onDone: (blob, ext) => {
         download(blob, safeName(song.title) + '.' + ext);
         notice('Saved ' + safeName(song.title) + '.' + ext + ' (' + (blob.size / 1048576).toFixed(1) + ' MB)');
@@ -679,6 +686,76 @@ $('world-form').onsubmit = (e) => {
   e.preventDefault();
   change(() => (song.world = $('world').value.trim() || song.world), { mix: true });
   $('world').blur();
+};
+$('lyrics-style').replaceChildren(...lyricStyles.map(([k, name]) => new Option(name, k)));
+$('lyrics-size').replaceChildren(...lyricSizes.map(([k, name]) => new Option(name, k)));
+$('lyrics-pos').replaceChildren(...lyricPositions.map(([k, name]) => new Option(name, k)));
+function setLyrics(patch) {
+  change(
+    () => {
+      song.lyrics = { ...resolveLyrics(song), ...patch };
+    },
+    { mix: true },
+  );
+}
+function syncLyrics() {
+  const l = resolveLyrics(song);
+  lyricCues = parseLyrics(l.text, map?.duration || 165);
+  const has = l.show && lyricCues.length > 0;
+  $('lyrics-btn').classList.toggle('active', has);
+  $('lyrics-show').checked = l.show;
+  $('lyrics-style').value = l.style;
+  $('lyrics-size').value = l.size;
+  $('lyrics-pos').value = l.position;
+  $('lyrics-offset').value = l.offset;
+  $('lyrics-offset-val').textContent = (l.offset > 0 ? '+' : '') + Number(l.offset).toFixed(2) + 's';
+  if (document.activeElement !== $('lyrics-text')) $('lyrics-text').value = l.text;
+  const stage = $('lyric-stage');
+  stage.className = `lyric-stage pos-${l.position} size-${l.size} style-${l.style}`;
+  updateLyricOverlay(player.current);
+}
+function updateLyricOverlay(now) {
+  const l = resolveLyrics(song);
+  const stage = $('lyric-stage');
+  if (!l.show || !lyricCues.length) {
+    currentLyric = null;
+    stage.hidden = true;
+    return;
+  }
+  const hit = activeLyric(lyricCues, now, l.offset);
+  if (!hit?.text) {
+    currentLyric = null;
+    stage.hidden = true;
+    return;
+  }
+  currentLyric = { ...hit, style: l.style, size: l.size, position: l.position };
+  stage.hidden = false;
+  if ($('lyric-main').textContent !== hit.text) $('lyric-main').textContent = hit.text;
+  if ($('lyric-next').textContent !== (hit.next || '')) $('lyric-next').textContent = hit.next || '';
+}
+$('lyrics-btn').onclick = () => {
+  syncLyrics();
+  $('lyrics-dialog').showModal();
+};
+$('lyrics-show').onchange = (e) => setLyrics({ show: e.target.checked });
+$('lyrics-style').onchange = (e) => setLyrics({ style: e.target.value });
+$('lyrics-size').onchange = (e) => setLyrics({ size: e.target.value });
+$('lyrics-pos').onchange = (e) => setLyrics({ position: e.target.value });
+$('lyrics-offset').oninput = (e) => {
+  const n = Number(e.target.value);
+  $('lyrics-offset-val').textContent = (n > 0 ? '+' : '') + n.toFixed(2) + 's';
+  song.lyrics = { ...resolveLyrics(song), offset: n };
+  updateLyricOverlay(player.current);
+};
+$('lyrics-offset').onchange = (e) => setLyrics({ offset: Number(e.target.value) });
+$('lyrics-apply').onclick = () => {
+  const text = $('lyrics-text').value.trim();
+  setLyrics({ text, show: !!text });
+  $('lyrics-dialog').close();
+};
+$('lyrics-clear').onclick = () => {
+  $('lyrics-text').value = '';
+  setLyrics({ text: '', show: false });
 };
 $('flyer-formation').replaceChildren(...flyerFormations.map(([k, name]) => new Option(name, k)));
 $('flyer-trail').replaceChildren(...flyerTrails.map(([k, name]) => new Option(name, k)));

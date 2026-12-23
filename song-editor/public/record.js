@@ -29,7 +29,16 @@ export function pickVideoMime() {
   return { mime: '', ext: 'webm' };
 }
 
-export function createVideoRecorder({ sourceCanvas, audioStream, title = '', aspect = '16:9', showTitle = true, onDone, onError }) {
+export function createVideoRecorder({
+  sourceCanvas,
+  audioStream,
+  title = '',
+  aspect = '16:9',
+  showTitle = true,
+  getLyric = null,
+  onDone,
+  onError,
+}) {
   const picked = pickVideoMime();
   if (!picked) throw Error('Video recording is not supported in this browser.');
 
@@ -68,23 +77,92 @@ export function createVideoRecorder({ sourceCanvas, audioStream, title = '', asp
     ctx.drawImage(sourceCanvas, sx, sy, cropW, cropH, 0, 0, w, h);
 
     if (showTitle && title) {
-      const pad = Math.round(Math.min(w, h) * 0.038);
-      const fontSize = Math.max(22, Math.round(Math.min(w, h) * 0.03));
+      const pad = Math.round(Math.min(w, h) * 0.036);
+      const fontSize = Math.max(20, Math.round(Math.min(w, h) * 0.026));
       ctx.save();
       ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
       const text = title.slice(0, 56);
       const tw = ctx.measureText(text).width;
-      const bh = Math.round(fontSize * 1.7);
-      const bw = Math.round(tw + fontSize * 1.4);
+      const bh = Math.round(fontSize * 1.65);
+      const bw = Math.round(tw + fontSize * 1.3);
       const bx = pad;
-      const by = h - pad - bh;
-      ctx.fillStyle = 'rgba(10, 14, 24, 0.58)';
+      const by = pad;
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.56)';
       ctx.beginPath();
       ctx.roundRect(bx, by, bw, bh, 12);
       ctx.fill();
       ctx.fillStyle = '#f5f7ff';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, bx + fontSize * 0.7, by + bh * 0.52);
+      ctx.fillText(text, bx + fontSize * 0.65, by + bh * 0.52);
+      ctx.restore();
+    }
+
+    const lyr = getLyric?.();
+    if (lyr?.text) {
+      const baseUnit = Math.min(w, h);
+      const mult = lyr.size === 'lg' ? 1.28 : lyr.size === 'sm' ? 0.8 : 1;
+      const fontSize = Math.max(26, Math.round(baseUnit * 0.044 * mult));
+      const padX = Math.round(w * 0.07);
+      const maxW = w - padX * 2;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+
+      // Simple word wrap into up to 2 crisp lines
+      const words = lyr.text.split(/\s+/);
+      const lines = [];
+      let cur = '';
+      for (const word of words) {
+        const test = cur ? cur + ' ' + word : word;
+        if (ctx.measureText(test).width > maxW && cur) {
+          lines.push(cur);
+          cur = word;
+        } else cur = test;
+      }
+      if (cur) lines.push(cur);
+
+      const lineH = Math.round(fontSize * 1.24);
+      const blockH = lines.length * lineH + (lyr.next ? Math.round(fontSize * 0.9) : 0);
+      let cy =
+        lyr.position === 'top'
+          ? Math.round(h * 0.16)
+          : lyr.position === 'center'
+            ? Math.round(h * 0.5 - blockH * 0.35)
+            : Math.round(h * 0.84 - blockH * 0.5);
+
+      if (lyr.style === 'cinema') {
+        const widest = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width)));
+        const bx = Math.round(w / 2 - widest / 2 - fontSize * 0.7);
+        const by = Math.round(cy - lineH * 0.6);
+        const bw = Math.round(widest + fontSize * 1.4);
+        const bh = Math.round(blockH + fontSize * 0.55);
+        ctx.fillStyle = 'rgba(10, 14, 24, 0.62)';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 16);
+        ctx.fill();
+      }
+
+      if (lyr.style === 'glow') {
+        ctx.shadowColor = 'rgba(167, 139, 250, 0.95)';
+        ctx.shadowBlur = 22;
+      } else {
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+        ctx.shadowBlur = 10;
+      }
+
+      lines.forEach((line, idx) => {
+        const y = cy + idx * lineH;
+        ctx.fillStyle = lyr.style === 'karaoke' ? '#ffe599' : '#ffffff';
+        ctx.fillText(line, w / 2, y, maxW);
+      });
+
+      if (lyr.next) {
+        ctx.shadowBlur = 6;
+        ctx.font = `500 ${Math.round(fontSize * 0.58)}px system-ui, -apple-system, sans-serif`;
+        ctx.fillStyle = 'rgba(235, 240, 255, 0.68)';
+        ctx.fillText(lyr.next, w / 2, cy + lines.length * lineH + Math.round(fontSize * 0.25), maxW);
+      }
       ctx.restore();
     }
   }

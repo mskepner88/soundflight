@@ -855,9 +855,94 @@ nav {
   max-width: 65%;
 }
 #flyer-btn.active,
-#auto-pan.active {
+#auto-pan.active,
+#lyrics-btn.active {
   border-color: var(--gold);
   color: var(--gold);
+}
+.lyric-stage {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(88%, 760px);
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+  padding: 10px 18px;
+  border-radius: 14px;
+  transition: opacity 0.18s ease;
+}
+.lyric-stage.pos-bottom {
+  bottom: 84px;
+}
+.split .lyric-stage.pos-bottom {
+  bottom: 112px;
+}
+.lyric-stage.pos-center {
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.lyric-stage.pos-top {
+  top: 66px;
+}
+.lyric-stage.style-cinema {
+  background: rgba(10, 14, 24, 0.58);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.lyric-stage.style-glow .lyric-main {
+  text-shadow:
+    0 0 18px rgba(167, 139, 250, 0.95),
+    0 2px 10px rgba(0, 0, 0, 0.85);
+}
+.lyric-stage.style-karaoke .lyric-main {
+  color: #ffe599;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.lyric-main {
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+  letter-spacing: -0.01em;
+}
+.lyric-next {
+  margin-top: 4px;
+  font-weight: 500;
+  color: rgba(235, 240, 255, 0.7);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+.lyric-stage.size-sm .lyric-main {
+  font-size: clamp(14px, 1.8vw, 20px);
+}
+.lyric-stage.size-sm .lyric-next {
+  font-size: clamp(11px, 1.2vw, 14px);
+}
+.lyric-stage.size-md .lyric-main {
+  font-size: clamp(17px, 2.5vw, 28px);
+}
+.lyric-stage.size-md .lyric-next {
+  font-size: clamp(12px, 1.4vw, 16px);
+}
+.lyric-stage.size-lg .lyric-main {
+  font-size: clamp(21px, 3.2vw, 36px);
+}
+.lyric-stage.size-lg .lyric-next {
+  font-size: clamp(13px, 1.7vw, 19px);
+}
+#lyrics-dialog {
+  width: min(560px, 94%);
+}
+#lyrics-text {
+  width: 100%;
+  resize: vertical;
+  background: #0e141e;
+  color: var(--text);
+  border: 1px solid #354051;
+  border-radius: 8px;
+  padding: 10px;
+  font: 12.5px/1.45 var(--mono);
+  margin: 8px 0 10px;
 }
 .flyer-check input[type='checkbox'] {
   width: 16px;

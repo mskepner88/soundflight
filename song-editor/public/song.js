@@ -1,6 +1,9 @@
 import { initialWorld } from './landscape.js';
 const flyerFormationKeys = ['v', 'circle', 'line', 'echelon', 'swarm', 'weave', 'center', 'left', 'right'];
 const flyerTrailKeys = ['auto', 'stardust', 'rainbow', 'fire', 'neon', 'none'];
+const lyricStyleKeys = ['cinema', 'glow', 'karaoke'];
+const lyricSizeKeys = ['sm', 'md', 'lg'];
+const lyricPosKeys = ['bottom', 'center', 'top'];
 export const patches = {
   fm_rhodes: ['Rhodes', 'harmony', 4],
   disco_piano: ['Piano', 'harmony', 0],
@@ -123,6 +126,18 @@ export function resolveFlyer(song) {
     scale: Number.isFinite(f.scale) ? f.scale : 1,
     formation: flyerFormationKeys.includes(f.formation) ? (f.formation === 'center' ? 'v' : f.formation) : 'v',
     trail: flyerTrailKeys.includes(f.trail) ? f.trail : 'auto',
+  };
+}
+export function resolveLyrics(song) {
+  const l = song?.lyrics || {};
+  const text = typeof l.text === 'string' ? l.text : '';
+  return {
+    text,
+    show: typeof l.show === 'boolean' ? l.show : !!text.trim(),
+    style: lyricStyleKeys.includes(l.style) ? l.style : 'cinema',
+    size: lyricSizeKeys.includes(l.size) ? l.size : 'md',
+    position: lyricPosKeys.includes(l.position) ? l.position : 'bottom',
+    offset: Number.isFinite(l.offset) ? l.offset : 0,
   };
 }
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -257,6 +272,16 @@ export function validate(song) {
     if (f.scale !== undefined) check(num(f.scale, 0.4, 2.5));
     if (f.formation !== undefined) check(flyerFormationKeys.includes(f.formation));
     if (f.trail !== undefined) check(flyerTrailKeys.includes(f.trail));
+  }
+  if (song.lyrics !== undefined) {
+    const l = song.lyrics;
+    check(l && typeof l === 'object' && Object.getPrototypeOf(l) === Object.prototype);
+    if (l.text !== undefined) check(typeof l.text === 'string' && l.text.length <= 12000);
+    if (l.show !== undefined) check(typeof l.show === 'boolean');
+    if (l.style !== undefined) check(lyricStyleKeys.includes(l.style));
+    if (l.size !== undefined) check(lyricSizeKeys.includes(l.size));
+    if (l.position !== undefined) check(lyricPosKeys.includes(l.position));
+    if (l.offset !== undefined) check(num(l.offset, -15, 15));
   }
   check(
     Array.isArray(song.tracks) &&
