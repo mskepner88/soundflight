@@ -2,10 +2,10 @@
 import { plan, resolveVisual } from './song.js';
 
 export const LANES = [
-  { id: 0, key: 'Space', code: 'Space', label: 'SPACE', color: '#a855f7', glow: '#d8b4fe' },
-  { id: 1, key: 'i', code: 'KeyI', label: 'I', color: '#22d3ee', glow: '#a5f3fc' },
-  { id: 2, key: 'o', code: 'KeyO', label: 'O', color: '#fbbf24', glow: '#fde68a' },
-  { id: 3, key: 'p', code: 'KeyP', label: 'P', color: '#f472b6', glow: '#fbcfe8' },
+  { id: 0, key: 'Space', code: 'Space', label: 'SPACE', color: '#d946ef', glow: '#f5d0fe' },
+  { id: 1, key: 'i', code: 'KeyI', label: 'I', color: '#2dd4bf', glow: '#99f6e4' },
+  { id: 2, key: 'o', code: 'KeyO', label: 'O', color: '#fb923c', glow: '#fed7aa' },
+  { id: 3, key: 'p', code: 'KeyP', label: 'P', color: '#f43f5e', glow: '#fecdd3' },
 ];
 
 export const DIFFICULTIES = {

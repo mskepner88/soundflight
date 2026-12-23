@@ -24,8 +24,8 @@ header {
   flex-shrink: 0;
 }
 #layouts {
-  background: #0a1019;
-  border: 1px solid #2c3442;
+  background: #120c1e;
+  border: 1px solid #392c54;
   border-radius: 10px;
   padding: 3px;
   gap: 2px;
@@ -42,12 +42,12 @@ header {
 }
 #layouts button:hover {
   color: var(--text);
-  background: #1b2230;
+  background: #241b38;
 }
 #layouts [aria-pressed='true'] {
   color: var(--gold);
-  border-color: #66543b;
-  background: #352f29;
+  border-color: #2dd4bf88;
+  background: #133936;
 }
 #saved,
 .counter,
@@ -93,10 +93,10 @@ main {
   display: none;
 }
 #roll-head {
-  box-shadow: 0 0 5px #ffda9177;
+  box-shadow: 0 0 5px #2dd4bf88;
 }
 #head {
-  box-shadow: 0 0 5px #ffda9177;
+  box-shadow: 0 0 5px #2dd4bf88;
 }
 #barline {
   overflow: hidden;
@@ -207,7 +207,7 @@ body.split {
   padding-bottom: 14px;
 }
 .split #sky::after {
-  background: linear-gradient(#0309164a, transparent 18%, transparent 72%, #05091299);
+  background: linear-gradient(#0d081855, transparent 18%, transparent 72%, #0c071699);
 }
 .split .sky-controls {
   bottom: 20px;
@@ -614,22 +614,22 @@ body.split {
   max-width: min(280px, 100%);
   padding: 5px 10px 5px 6px;
   border-radius: 11px;
-  background: #0b111ed6;
+  background: #140d22e0;
   backdrop-filter: blur(16px);
   border: 1px solid #ffffff2e;
   color: var(--text);
   font-size: 12.5px;
   font-weight: 600;
-  box-shadow: 0 6px 20px #04081255;
+  box-shadow: 0 6px 20px #09051266;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
 #world-picker-btn:hover {
-  background: #172032eb;
+  background: #211636f0;
   border-color: #ffffff4a;
 }
 #world-picker-btn[aria-expanded='true'] {
-  background: #1a2438f5;
-  border-color: #d6b16a99;
+  background: #291b42f5;
+  border-color: #2dd4bfaa;
 }
 .world-thumb-sm {
   width: 44px;
@@ -638,7 +638,7 @@ body.split {
   object-fit: cover;
   flex: none;
   border: 1px solid #ffffff28;
-  background: #161e2e;
+  background: #1d1430;
   display: block;
 }
 #world-picker-label {
@@ -669,11 +669,11 @@ body.split {
   gap: 6px;
   padding: 8px;
   border-radius: 14px;
-  background: #0c1220f2;
+  background: #140d22f5;
   backdrop-filter: blur(20px);
   border: 1px solid #ffffff2b;
-  box-shadow: 0 18px 44px #02050dc4;
-  scrollbar-color: #455167 transparent;
+  box-shadow: 0 18px 44px #080410cc;
+  scrollbar-color: #4f3e73 transparent;
 }
 #worlds .world-opt {
   display: flex;
@@ -682,18 +682,18 @@ body.split {
   width: 100%;
   padding: 6px 8px;
   border-radius: 10px;
-  background: #161e2ecc;
+  background: #1d1430cc;
   border: 1px solid #ffffff16;
   text-align: left;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 #worlds .world-opt:hover {
-  background: #212c40;
+  background: #2b1e45;
   border-color: #ffffff38;
 }
 #worlds .world-opt[aria-pressed='true'] {
-  background: #332c22;
-  border-color: #d6b16a;
+  background: #133936;
+  border-color: #2dd4bf;
 }
 .world-thumb {
   width: 68px;
@@ -702,11 +702,11 @@ body.split {
   object-fit: cover;
   flex: none;
   border: 1px solid #ffffff24;
-  background: #111827;
+  background: #161024;
   display: block;
 }
 #worlds .world-opt[aria-pressed='true'] .world-thumb {
-  border-color: #ffda91aa;
+  border-color: #2dd4bfbb;
 }
 .world-opt-text {
   display: flex;
@@ -754,7 +754,7 @@ body.split {
   align-items: center;
   padding: 12px 20px;
   border-bottom: 1px solid var(--rule);
-  background: #0c121d;
+  background: #130d20;
 }
 #mic {
   --level: 0;
@@ -765,7 +765,7 @@ body.split {
   justify-content: center;
   padding: 11px 16px;
   font-size: 15px;
-  box-shadow: 0 0 0 calc(var(--level) * 9px) #ffda9140;
+  box-shadow: 0 0 0 calc(var(--level) * 9px) #2dd4bf44;
 }
 #mic svg {
   width: 19px;
@@ -802,8 +802,8 @@ body.split {
 }
 #tap[aria-pressed='true'] {
   color: var(--gold);
-  border-color: #66543b;
-  background: #352f29;
+  border-color: #2dd4bf88;
+  background: #133936;
 }
 #heard {
   grid-column: 1 / -1;
@@ -825,7 +825,7 @@ body.split {
   align-items: center;
   gap: 10px;
   padding: 4px 5px 4px 12px;
-  border: 1px solid #66543b;
+  border: 1px solid #2dd4bf88;
   border-radius: 99px;
   font-size: 13px;
   color: var(--gold);
@@ -861,7 +861,7 @@ body.split {
 @keyframes hit {
   from {
     background: var(--gold);
-    color: #17120b;
+    color: #071715;
   }
 }
 .reading {
@@ -881,10 +881,10 @@ body.split {
   max-width: 26px;
   height: 15px;
   border-radius: 3px;
-  background: #1c2433;
+  background: #241b38;
 }
 #beat-steps i.beat {
-  background: #2e394c;
+  background: #392c54;
 }
 #beat-steps i.on {
   background: var(--gold);

@@ -302,7 +302,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     if (!running || overdrive || starPower < 50) return false;
     overdrive = true;
     overdriveBannerAge = 0;
-    lastPopup = { text: 'OVERDRIVE! 2x MULTIPLIER', color: '#38bdf8', age: 0 };
+    lastPopup = { text: 'OVERDRIVE! 2x MULTIPLIER', color: '#2dd4bf', age: 0 };
     sky?.flash?.(0.75);
     onHueBurst?.('overdrive');
     if (prefs.sfx) sfx.overdrive();
@@ -310,7 +310,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       const w = canvas.clientWidth || window.innerWidth;
       const h = canvas.clientHeight || window.innerHeight;
       for (let l = 0; l < 4; l++) {
-        spawnParticles(laneScreenX(l, 1, w), highwayGeom(w, h).hitY, '#38bdf8', 14, 1.35);
+        spawnParticles(laneScreenX(l, 1, w), highwayGeom(w, h).hitY, '#2dd4bf', 14, 1.35);
       }
     }
     updateHud();
@@ -386,7 +386,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
         ph.hit++;
         if (ph.hit >= ph.total) {
           starPower = Math.min(100, starPower + 28);
-          lastPopup = { text: 'STAR PHRASE! +POWER', color: '#38bdf8', age: 0 };
+          lastPopup = { text: 'STAR PHRASE! +POWER', color: '#2dd4bf', age: 0 };
           sky?.flash?.(0.45);
           onHueBurst?.('star');
           if (prefs.sfx) sfx.starPhrase();
@@ -396,10 +396,10 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
 
     if (lastPopup.age > 0.04 || lastPopup.text !== 'STAR PHRASE! +POWER') {
       const pColor =
-        res.judgment === 'PERFECT' ? '#fde047' : res.judgment === 'GREAT' ? '#34d399' : '#c084fc';
+        res.judgment === 'PERFECT' ? '#5eead4' : res.judgment === 'GREAT' ? '#e879f9' : '#fb923c';
       lastPopup = {
         text: streak > 0 && streak % 25 === 0 ? `${streak} NOTE STREAK!` : res.judgment + '!',
-        color: overdrive ? '#38bdf8' : pColor,
+        color: overdrive ? '#2dd4bf' : pColor,
         age: 0,
       };
     }
@@ -409,7 +409,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       const h = canvas.clientHeight || window.innerHeight;
       const gx = laneScreenX(lane, 1, w);
       const gy = highwayGeom(w, h).hitY;
-      const col = overdrive ? '#38bdf8' : LANES[lane].color;
+      const col = overdrive ? '#2dd4bf' : LANES[lane].color;
       spawnParticles(gx, gy, col, res.judgment === 'PERFECT' ? 20 : 12, res.judgment === 'PERFECT' ? 1.2 : 0.9);
     }
     if (res.judgment === 'PERFECT' && (best.note.lane === 0 || best.note.chord)) {
@@ -579,7 +579,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
             if (Math.random() < 0.45) {
               const gx = laneScreenX(st.note.lane, 1, w);
               const gy = highwayGeom(w, h).hitY;
-              spawnParticles(gx, gy, overdrive ? '#38bdf8' : LANES[st.note.lane].glow, 2, 0.7);
+              spawnParticles(gx, gy, overdrive ? '#2dd4bf' : LANES[st.note.lane].glow, 2, 0.7);
             }
           } else {
             st.status = 'hit';
@@ -631,20 +631,20 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     ctx2d.closePath();
     const deckGrad = ctx2d.createLinearGradient(0, topY, 0, botY);
     if (overdrive) {
-      deckGrad.addColorStop(0, 'rgba(14, 34, 62, 0.32)');
-      deckGrad.addColorStop(0.5, 'rgba(12, 32, 66, 0.72)');
-      deckGrad.addColorStop(1, 'rgba(10, 44, 84, 0.86)');
+      deckGrad.addColorStop(0, 'rgba(13, 62, 58, 0.34)');
+      deckGrad.addColorStop(0.5, 'rgba(15, 74, 68, 0.72)');
+      deckGrad.addColorStop(1, 'rgba(17, 94, 89, 0.86)');
     } else {
-      deckGrad.addColorStop(0, 'rgba(12, 16, 28, 0.25)');
-      deckGrad.addColorStop(0.45, 'rgba(14, 19, 32, 0.68)');
-      deckGrad.addColorStop(1, 'rgba(12, 16, 28, 0.86)');
+      deckGrad.addColorStop(0, 'rgba(18, 12, 30, 0.28)');
+      deckGrad.addColorStop(0.45, 'rgba(22, 14, 36, 0.70)');
+      deckGrad.addColorStop(1, 'rgba(18, 12, 30, 0.88)');
     }
     ctx2d.fillStyle = deckGrad;
     ctx2d.fill();
 
     // Glowing highway side rails
     ctx2d.lineWidth = overdrive ? 3.5 : 2;
-    ctx2d.strokeStyle = overdrive ? 'rgba(56, 189, 248, 0.92)' : 'rgba(167, 139, 250, 0.55)';
+    ctx2d.strokeStyle = overdrive ? 'rgba(45, 212, 191, 0.92)' : 'rgba(217, 70, 239, 0.62)';
     ctx2d.beginPath();
     ctx2d.moveTo(w * 0.5 - topW * 0.5, topY);
     ctx2d.lineTo(w * 0.5 - botExtendW * 0.5, botY);
@@ -654,7 +654,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
 
     // Inner lane dividers
     ctx2d.lineWidth = 1;
-    ctx2d.strokeStyle = overdrive ? 'rgba(125, 211, 252, 0.28)' : 'rgba(255, 255, 255, 0.14)';
+    ctx2d.strokeStyle = overdrive ? 'rgba(94, 234, 212, 0.28)' : 'rgba(255, 255, 255, 0.14)';
     for (let l = 1; l < 4; l++) {
       const f = l / 4 - 0.5;
       ctx2d.beginPath();
@@ -671,7 +671,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       if (!pr) continue;
       ctx2d.strokeStyle = b.measure
         ? overdrive
-          ? 'rgba(125, 211, 252, 0.52)'
+          ? 'rgba(94, 234, 212, 0.52)'
           : 'rgba(255, 255, 255, 0.34)'
         : 'rgba(255, 255, 255, 0.1)';
       ctx2d.lineWidth = b.measure ? 1.8 : 1;
@@ -682,7 +682,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     }
 
     // Hit line receptors (SPACE, I, O, P)
-    ctx2d.strokeStyle = overdrive ? 'rgba(56, 189, 248, 0.7)' : 'rgba(255, 255, 255, 0.32)';
+    ctx2d.strokeStyle = overdrive ? 'rgba(45, 212, 191, 0.74)' : 'rgba(255, 255, 255, 0.32)';
     ctx2d.lineWidth = 2;
     ctx2d.beginPath();
     ctx2d.moveTo(w * 0.5 - botW * 0.5, hitY);
@@ -695,7 +695,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       const rx = (botW / 4) * 0.36;
       const ry = rx * 0.42;
       const pressed = heldLanes[l] || receptorFlash[l] > 0.15;
-      const col = overdrive ? '#38bdf8' : lane.color;
+      const col = overdrive ? '#2dd4bf' : lane.color;
 
       ctx2d.save();
       ctx2d.translate(cx, hitY + (heldLanes[l] ? 3 : 0));
@@ -705,7 +705,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       }
       ctx2d.beginPath();
       ctx2d.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      ctx2d.fillStyle = pressed ? col : 'rgba(18, 24, 38, 0.85)';
+      ctx2d.fillStyle = pressed ? col : 'rgba(24, 16, 38, 0.88)';
       ctx2d.globalAlpha = pressed ? 0.55 + receptorFlash[l] * 0.45 : 0.9;
       ctx2d.fill();
       ctx2d.globalAlpha = 1;
@@ -737,7 +737,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       const pr = project(grp[0].time - nowSong);
       if (!pr) continue;
       const xs = grp.map((n) => w * 0.5 - pr.hw * 0.5 + ((n.lane + 0.5) / 4) * pr.hw);
-      ctx2d.strokeStyle = overdrive ? 'rgba(56, 189, 248, 0.7)' : 'rgba(255, 255, 255, 0.55)';
+      ctx2d.strokeStyle = overdrive ? 'rgba(45, 212, 191, 0.74)' : 'rgba(255, 255, 255, 0.55)';
       ctx2d.lineWidth = Math.max(2, 4 * pr.scale);
       ctx2d.beginPath();
       ctx2d.moveTo(Math.min(...xs), pr.y);
@@ -754,8 +754,8 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       if (endDiff < -winSec || startDiff > look) continue;
 
       const laneInfo = LANES[n.lane];
-      const baseColor = overdrive ? '#38bdf8' : n.star ? '#38bdf8' : laneInfo.color;
-      const glowColor = overdrive ? '#e0f2fe' : n.star ? '#bae6fd' : laneInfo.glow;
+      const baseColor = overdrive ? '#2dd4bf' : n.star ? '#2dd4bf' : laneInfo.color;
+      const glowColor = overdrive ? '#ccfbf1' : n.star ? '#99f6e4' : laneInfo.glow;
 
       // Draw sustain tail ribbon
       if (n.duration > 0) {
@@ -811,7 +811,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
             else ctx2d.lineTo(px, py);
           }
           ctx2d.closePath();
-          ctx2d.fillStyle = '#38bdf8';
+          ctx2d.fillStyle = '#2dd4bf';
           ctx2d.fill();
           ctx2d.lineWidth = 2 * pr.scale;
           ctx2d.strokeStyle = '#ffffff';
@@ -877,7 +877,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       const pct = Math.max(0, Math.min(1, nowSong / chart.duration));
       ctx2d.fillStyle = 'rgba(255, 255, 255, 0.14)';
       ctx2d.fillRect(w * 0.5 - 160, h - 16, 320, 4);
-      ctx2d.fillStyle = overdrive ? '#38bdf8' : '#a855f7';
+      ctx2d.fillStyle = overdrive ? '#2dd4bf' : '#d946ef';
       ctx2d.fillRect(w * 0.5 - 160, h - 16, 320 * pct, 4);
     }
 
