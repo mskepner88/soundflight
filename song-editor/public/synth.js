@@ -32,11 +32,32 @@ export function createWorkerTicker(intervalMs, onTick) {
       const blob = new Blob([code], { type: 'application/javascript' });
       const url = URL.createObjectURL(blob);
       const worker = new Worker(url);
-      worker.onmessage = () => onTick();
+      let fallbackId = null;
+      let stopped = false;
+      let ticked = false;
+      const startFallback = () => {
+        if (stopped || fallbackId !== null) return;
+        try {
+          worker.terminate();
+          URL.revokeObjectURL(url);
+        } catch {}
+        fallbackId = setInterval(onTick, intervalMs);
+      };
+      worker.onmessage = () => {
+        ticked = true;
+        if (!stopped) onTick();
+      };
+      worker.onerror = () => startFallback();
       worker.postMessage({ cmd: 'start', interval: intervalMs });
+      const watchdog = setTimeout(() => {
+        if (!ticked) startFallback();
+      }, Math.max(250, intervalMs * 6));
       return {
         kind: 'worker',
         stop() {
+          stopped = true;
+          clearTimeout(watchdog);
+          if (fallbackId !== null) clearInterval(fallbackId);
           try {
             worker.postMessage('stop');
             worker.terminate();

@@ -478,7 +478,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     $('jam-res-acc').textContent = Math.round(accuracy * 100) + '%';
     $('jam-res-streak').textContent = String(maxStreak);
     $('jam-res-breakdown').textContent =
-      `Perfect ${counts.PERFECT} · Great ${counts.GREAT} · Good ${counts.GOOD} · Miss ${counts.MISS}`;
+      `${currentTitle()} · ${difficultyConfig(prefs.difficulty).label} — Perfect ${counts.PERFECT} · Great ${counts.GREAT} · Good ${counts.GOOD} · Miss ${counts.MISS}`;
 
     const list = $('jam-leaderboard');
     if (list) {
@@ -587,7 +587,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
         }
       }
       updateHud();
-      if (!player.playing && nowSong >= chart.duration - 0.2) {
+      if (nowSong >= chart.duration - 0.12 || (!player.playing && nowSong >= chart.duration - 0.35)) {
         finishRun(false);
       }
     }
