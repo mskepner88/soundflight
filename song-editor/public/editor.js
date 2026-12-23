@@ -698,7 +698,39 @@ function setLyrics(patch) {
     { mix: true },
   );
 }
+function syncSkyOverlayBounds() {
+  const skyEl = $('sky');
+  if (!skyEl) return;
+  const skyRect = skyEl.getBoundingClientRect();
+  let highestBottomCtrl = skyRect.bottom;
+  skyEl.querySelectorAll('.sky-controls, .sky-controls > *').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && r.top < highestBottomCtrl) highestBottomCtrl = r.top;
+  });
+  const bottomInset = Math.max(0, Math.round(skyRect.bottom - highestBottomCtrl));
+  if (bottomInset > 0) skyEl.style.setProperty('--sky-controls-h', bottomInset + 'px');
+
+  let lowestTopCtrl = skyRect.top;
+  skyEl.querySelectorAll('#land, #worlds, #rec-bar').forEach((el) => {
+    if (el.hidden) return;
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && r.bottom > lowestTopCtrl) lowestTopCtrl = r.bottom;
+  });
+  const topInset = Math.max(0, Math.round(lowestTopCtrl - skyRect.top));
+  if (topInset > 0) skyEl.style.setProperty('--sky-top-h', topInset + 'px');
+}
+if (typeof ResizeObserver !== 'undefined') {
+  const skyRo = new ResizeObserver(syncSkyOverlayBounds);
+  const skyEl = $('sky');
+  if (skyEl) {
+    skyRo.observe(skyEl);
+    skyEl.querySelectorAll('.sky-controls, .sky-controls > *, #worlds, #land').forEach((el) => skyRo.observe(el));
+  }
+}
+window.addEventListener('resize', syncSkyOverlayBounds);
+
 function syncLyrics() {
+  syncSkyOverlayBounds();
   const l = resolveLyrics(song);
   lyricCues = parseLyrics(l.text, map?.duration || 165);
   const has = l.show && lyricCues.length > 0;

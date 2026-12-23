@@ -873,17 +873,17 @@ nav {
   transition: opacity 0.18s ease;
 }
 .lyric-stage.pos-bottom {
-  bottom: 84px;
+  bottom: calc(var(--sky-controls-h, 132px) + 28px);
 }
 .split .lyric-stage.pos-bottom {
-  bottom: 112px;
+  bottom: calc(var(--sky-controls-h, 152px) + 28px);
 }
 .lyric-stage.pos-center {
   top: 50%;
   transform: translate(-50%, -50%);
 }
 .lyric-stage.pos-top {
-  top: 66px;
+  top: calc(var(--sky-top-h, 96px) + 18px);
 }
 .lyric-stage.style-cinema {
   background: rgba(10, 14, 24, 0.58);
