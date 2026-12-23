@@ -82,7 +82,7 @@ export function createStageVideo({ $, sky, importFiles, hasSongAudio, notice }) 
     const wrap = $('video-local-list');
     if (!wrap) return;
     try {
-      const res = await fetch('/api/stage-videos', { cache: 'no-store' });
+      const res = await fetch('./api/stage-videos', { cache: 'no-store' });
       const data = await res.json();
       const list = Array.isArray(data.videos) ? data.videos : [];
       if (!list.length) {
@@ -100,7 +100,7 @@ export function createStageVideo({ $, sky, importFiles, hasSongAudio, notice }) 
           const mb = (v.size / (1024 * 1024)).toFixed(1);
           const nice = v.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
           b.textContent = `${nice} (${mb} MB)`;
-          b.onclick = () => loadUrl(v.url, v.name, null);
+          b.onclick = () => loadUrl(v.url.replace(/^\//, './'), v.name, null);
           return b;
         }),
       );

@@ -77,7 +77,7 @@ export function talk(editor) {
     show('opening');
     say('Opening the microphone…');
     // Load the models while the person talks. A failure shows up when they are needed.
-    fetch('/api/warm', { method: 'POST' }).catch(() => {});
+    fetch('./api/warm', { method: 'POST' }).catch(() => {});
     let pcm;
     try {
       pcm = await record({
@@ -107,7 +107,7 @@ export function talk(editor) {
     say('Reading what you said…');
     request = new AbortController();
     try {
-      const response = await fetch('/api/hear', { method: 'POST', body: pcm, signal: request.signal });
+      const response = await fetch('./api/hear', { method: 'POST', body: pcm, signal: request.signal });
       const { text, error } = await response.json();
       if (error) throw Error(error);
       if (!text) throw Error('I did not catch that. Try again a little closer to the microphone.');
@@ -136,7 +136,7 @@ export function talk(editor) {
       ids = song.sections.map((s) => s.id);
     let plan;
     try {
-      const response = await fetch('/api/plan', {
+      const response = await fetch('./api/plan', {
         method: 'POST',
         body: JSON.stringify({ text, current: outline(song), beat }),
         signal,

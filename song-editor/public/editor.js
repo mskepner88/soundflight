@@ -1474,7 +1474,7 @@ function syncLocalFlightSelection() {
 async function loadLocalFlight(item) {
   if (!item || busy) return;
   await task(`Loading ${item.label}…`, async () => {
-    const res = await fetch(item.url, { cache: 'no-store' });
+    const res = await fetch(item.url.replace(/^\//, './'), { cache: 'no-store' });
     if (!res.ok) throw Error(`Could not load ${item.label} (HTTP ${res.status}).`);
     const blob = await res.blob();
     const project = await openSong(blob);
@@ -1487,7 +1487,7 @@ async function loadLocalFlight(item) {
     }
     syncLocalFlightSelection();
     if (item.videoUrl) {
-      stageVideo.loadUrl(item.videoUrl, item.videoName || item.label, null);
+      stageVideo.loadUrl(item.videoUrl.replace(/^\//, './'), item.videoName || item.label, null);
       if (jamMode.active) stageVideo.setMode('backdrop');
     } else {
       stageVideo.clear();
@@ -1498,7 +1498,7 @@ async function loadLocalFlight(item) {
 
 async function initLocalFlights() {
   try {
-    const res = await fetch('/api/local-flights', { cache: 'no-store' });
+    const res = await fetch('./api/local-flights', { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
     localFlights = Array.isArray(data.flights) ? data.flights : [];

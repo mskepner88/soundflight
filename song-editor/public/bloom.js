@@ -1,4 +1,4 @@
-import * as T from '/vendor/three.module.js';
+import * as T from './vendor/three.module.js';
 
 const FULLSCREEN_VERT = `
 varying vec2 vUv;

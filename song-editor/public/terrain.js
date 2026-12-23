@@ -1,4 +1,4 @@
-import * as T from '/vendor/three.module.js';
+import * as T from './vendor/three.module.js';
 import { randomStream } from './landscape.js';
 
 export const span = 96;

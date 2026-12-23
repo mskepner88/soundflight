@@ -1,4 +1,4 @@
-import * as THREE from '/vendor/three.module.js';
+import * as THREE from './vendor/three.module.js';
 import { describe } from './landscape.js';
 import { createWorld, hues } from './flight.js';
 import { patches, clamp, resolveVisual } from './song.js';

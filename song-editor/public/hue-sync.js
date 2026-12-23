@@ -364,13 +364,13 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
 
   async function loadStatus() {
     try {
-      const res = await fetch('/api/hue/status');
+      const res = await fetch('./api/hue/status');
       if (res.ok) {
         info = await res.json();
         enabled = Boolean(info.streaming);
       }
       if (!info.paired && !info.bridgeIp) {
-        const disc = await post('/api/hue/discover');
+        const disc = await post('./api/hue/discover');
         if (disc.bridges?.length) info.bridgeIp = disc.bridges[0].ip;
       }
     } catch {
@@ -381,7 +381,7 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
 
   async function startStreaming() {
     const areaId = $('hue-area')?.value || info.selectedAreaId;
-    info = await post('/api/hue/start', { areaId });
+    info = await post('./api/hue/start', { areaId });
     enabled = Boolean(info.streaming);
     syncUi();
   }
@@ -389,7 +389,7 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
   async function stopStreaming() {
     enabled = false;
     try {
-      info = await post('/api/hue/stop');
+      info = await post('./api/hue/stop');
     } catch {
       info.streaming = false;
     }
@@ -434,7 +434,7 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
     $('hue-discover').onclick = async () => {
       syncUi('Searching local network for Hue Bridge…');
       try {
-        const data = await post('/api/hue/discover');
+        const data = await post('./api/hue/discover');
         if (data.bridges?.length) {
           info.bridgeIp = data.bridges[0].ip;
           $('hue-ip').value = info.bridgeIp;
@@ -450,7 +450,7 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
       const bridgeIp = $('hue-ip').value.trim();
       syncUi('Connecting to Hue Bridge…');
       try {
-        const res = await post('/api/hue/pair', { bridgeIp });
+        const res = await post('./api/hue/pair', { bridgeIp });
         if (res.linkButtonRequired) {
           syncUi(res.message);
           notice(res.message);
@@ -466,7 +466,7 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
     };
     $('hue-refresh').onclick = async () => {
       try {
-        info = await post('/api/hue/areas');
+        info = await post('./api/hue/areas');
         syncUi('Refreshed Entertainment Areas.');
       } catch (err) {
         syncUi(err.message);
@@ -500,7 +500,7 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
       const areaId = $('hue-area').value || info.selectedAreaId;
       syncUi('Sending rainbow wave to your lights…');
       try {
-        info = await post('/api/hue/test', { areaId });
+        info = await post('./api/hue/test', { areaId });
         syncUi('Test wave complete!');
       } catch (err) {
         syncUi(err.message);
@@ -509,7 +509,7 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
     };
     $('hue-forget').onclick = async () => {
       try {
-        info = await post('/api/hue/forget');
+        info = await post('./api/hue/forget');
         enabled = false;
         syncUi('Bridge disconnected and credentials removed.');
       } catch (err) {
@@ -518,7 +518,7 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
     };
     window.addEventListener('beforeunload', () => {
       if (enabled && info.streaming && navigator.sendBeacon) {
-        navigator.sendBeacon('/api/hue/stop', '{}');
+        navigator.sendBeacon('./api/hue/stop', '{}');
       }
     });
     loadStatus();
@@ -579,7 +579,7 @@ export function createHueSync({ $, getBpm, getWorldKey, notice }) {
       if (previewOpen) renderPreview(lastFrame);
       if (enabled && info.streaming && area?.channels?.length && !inFlight) {
         inFlight = true;
-        fetch('/api/hue/frame', {
+        fetch('./api/hue/frame', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ channels: lastFrame }),

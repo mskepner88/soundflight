@@ -1,4 +1,4 @@
-import * as T from '/vendor/three.module.js';
+import * as T from './vendor/three.module.js';
 import { describeFlyer } from './flyer-spec.js';
 import { evalStunt, pickAutoStunt, signaturePowerForKind, stuntById } from './flyer-stunts.js';
 

@@ -1,4 +1,4 @@
-import * as T from '/vendor/three.module.js';
+import * as T from './vendor/three.module.js';
 import { landscape } from './landscape.js';
 import { atmosphere } from './atmosphere.js';
 import { terrain, span } from './terrain.js';
