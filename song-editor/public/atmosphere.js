@@ -38,7 +38,7 @@ export function atmosphere(scene, p) {
   const light = new T.DirectionalLight(key, p.time === 'space' ? 1.55 : night ? 1.05 : 2.35);
   light.position.set(360, 240, -180);
   scene.add(light, new T.HemisphereLight(sky, bounce, p.time === 'space' ? 0.95 : night ? 0.62 : 1.52));
-  scene.fog = new T.FogExp2(mist, p.rainbowRoad ? 0.00055 : p.fog ? 0.006 : 0.00235);
+  scene.fog = new T.FogExp2(mist, p.prismHighway ? 0.00055 : p.fog ? 0.006 : 0.00235);
 
   const rand = randomStream(42);
   const tex = new T.DataTexture(
@@ -84,7 +84,7 @@ export function atmosphere(scene, p) {
       float cl=fbm(uv+fbm(uv*.65)*1.9);
       vec3 tint=mix(horizon*.65,vec3(1.,.94,.94),smoothstep(.42,.86,cl)*(1.-night));
       col=mix(col,tint,smoothstep(.46,.75,cl)*smoothstep(.015,.16,h)*.85*(1.-isSpace));
-      // Cosmic nebulae & dense twinkling starfield for Space / Rainbow Road & Night
+      // Cosmic nebulae & dense twinkling starfield for Space / Prism Highway & Night
       vec2 star=d.xy*475.;
       float point=step(.985,noise(floor(star)+.5))*(1.-smoothstep(.02,.38,length(fract(star)-.5)));
       vec2 star2=d.zy*320.+17.;

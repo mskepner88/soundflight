@@ -50,7 +50,7 @@ export const HUE_MODES = [
 
 export const WORLD_PALETTES = {
   'Cloud Palace': ['#6366f1', '#f59e0b', '#ec4899'],
-  'Rainbow Road': ['#38bdf8', '#a855f7', '#fb7185'],
+  'Prism Highway': ['#38bdf8', '#a855f7', '#fb7185'],
   'Aurora Lagoon': ['#10b981', '#06b6d4', '#8b5cf6'],
   Volcano: ['#ef4444', '#f97316', '#facc15'],
   Cyberpunk: ['#ec4899', '#22d3ee', '#7c3aed'],

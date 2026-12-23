@@ -611,7 +611,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     const botY = h * 0.95;
     const botExtendW = botW + (botW - topW) * ((botY - hitY) / (hitY - topY));
 
-    // Perspective mapping helper (quadratic depth curve feels like real Guitar Hero!)
+    // Perspective mapping helper (quadratic depth curve for classic arcade rhythm highway)
     const project = (timeDiff) => {
       const linear = 1 - timeDiff / look; // 0 at horizon, 1 at hit line
       if (linear < -0.05 || linear > 1.25) return null;

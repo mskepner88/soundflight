@@ -1,4 +1,4 @@
-// Guitar Hero-style auto-charter, timing windows, scoring, and high scores for SoundFlight.
+// 4-lane arcade rhythm auto-charter, timing windows, scoring, and high scores for SoundFlight.
 import { plan, resolveVisual } from './song.js';
 
 export const LANES = [

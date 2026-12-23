@@ -133,12 +133,12 @@ export function terrain(p, land) {
     emissiveIntensity: p.time === 'night' ? 0.82 : 0.38,
   });
   const stone = new T.IcosahedronGeometry(1, 0);
-  const puff = p.cloudPalace || p.rainbowRoad ? new T.IcosahedronGeometry(1, 2) : null;
-  const planetRingGeo = p.rainbowRoad ? new T.TorusGeometry(1.75, 0.16, 8, 36) : null;
-  const rrMat = p.rainbowRoad
+  const puff = p.cloudPalace || p.prismHighway ? new T.IcosahedronGeometry(1, 2) : null;
+  const planetRingGeo = p.prismHighway ? new T.TorusGeometry(1.75, 0.16, 8, 36) : null;
+  const rrMat = p.prismHighway
     ? new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: 0.92, fog: false })
     : null;
-  const archGeo = p.rainbowRoad || p.cyberGrid ? new T.TorusGeometry(20, 0.55, 8, 36, Math.PI) : null;
+  const archGeo = p.prismHighway || p.cyberGrid ? new T.TorusGeometry(20, 0.55, 8, 36, Math.PI) : null;
   const crystalGeo = p.auroraLagoon || p.volcano ? new T.ConeGeometry(0.55, 1, 6) : null;
   const rainbowBands = p.cloudPalace
     ? [0xff5978, 0xff9f43, 0xffe66d, 0x55efc4, 0x54a0ff, 0xb983ff].map((hex, i) => ({
@@ -268,11 +268,11 @@ export function terrain(p, land) {
     }
     const box = (...a) => put(cube, solid, ...a);
     const lamp = (...a) => put(cube, glow, ...a);
-    const groundMesh = p.rainbowRoad ? null : surface(index);
+    const groundMesh = p.prismHighway ? null : surface(index);
     if (groundMesh) group.add(groundMesh);
 
-    // 1. RAINBOW ROAD (Mario Kart cosmic prismatic skyway)
-    if (p.rainbowRoad) {
+    // 1. PRISM HIGHWAY (cosmic prismatic skyway)
+    if (p.prismHighway) {
       const rrCols = 14;
       const rrRows = 32;
       const halfW = 13.5;
@@ -320,7 +320,7 @@ export function terrain(p, land) {
         }
       }
 
-      // Giant neon starlight archways spanning Rainbow Road
+      // Giant neon starlight archways spanning Prism Highway
       for (const frac of [0.25, 0.75]) {
         const s = start + span * frac;
         const ry = 2.6 + Math.sin(s * 0.025) * 1.9 + Math.sin(s * 0.009) * 1.3;

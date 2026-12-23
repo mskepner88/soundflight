@@ -346,7 +346,7 @@ export const DAW_TOOLS = [
               enum: ['sphere', 'icosahedron', 'torus_knot', 'octahedron'],
               description: '3D shape of the pulsing core centerpiece.',
             },
-            wireframe: { type: 'boolean', description: 'Toggle Tron-style wireframe rendering.' },
+            wireframe: { type: 'boolean', description: 'Toggle retro neon wireframe rendering.' },
             colorCycle: { type: 'boolean', description: 'Smoothly cycle neon colors over time.' },
             customPrimaryColor: { type: 'string', description: 'Custom hex primary color like #ff00aa (or "" to reset).' },
             customSecondaryColor: { type: 'string', description: 'Custom hex secondary color like #00ffcc (or "" to reset).' },

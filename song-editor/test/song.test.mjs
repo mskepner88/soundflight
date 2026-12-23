@@ -233,7 +233,7 @@ test('flyer prompt parser and song.flyer validation support presets and custom d
   assert.equal(uni.hasWings, true);
   assert.equal(uni.rainbow, true);
 
-  const hero = describeFlyer('Superman with blue suit and crimson cape');
+  const hero = describeFlyer('Caped hero with blue suit and crimson cape');
   assert.equal(hero.kind, 'hero');
   assert.equal(hero.hasCape, true);
   assert.equal(hero.primary, '#2563eb');
@@ -250,7 +250,7 @@ test('flyer prompt parser and song.flyer validation support presets and custom d
   assert.equal(cat.hasWings, true);
   assert.equal(cat.trail, 'rainbow');
 
-  const dog = describeFlyer('Krypto super dog');
+  const dog = describeFlyer('Caped super dog');
   assert.equal(dog.kind, 'dog');
   assert.equal(dog.hasCape, true);
   assert.equal(dog.primary, '#f4f7ff');
@@ -277,18 +277,18 @@ test('flyer prompt parser and song.flyer validation support presets and custom d
   assert.equal(woman.skinColor, '#fde3d0');
   assert.equal(woman.hairColor, '#f5d778');
 
-  const goku = describeFlyer('Goku Super Saiyan with golden spiky hair, orange and blue gi, and golden ki aura');
-  assert.equal(goku.kind, 'saiyan');
-  assert.equal(goku.primary, '#f46a1f');
-  assert.equal(goku.accent, '#ffd84d');
+  const solar = describeFlyer('Solar Warrior with blazing golden spiky hair, amber and cobalt martial tunic, and radiant solar aura');
+  assert.equal(solar.kind, 'solar');
+  assert.equal(solar.primary, '#f59e0b');
+  assert.equal(solar.accent, '#fde047');
 
-  const mewtwo = describeFlyer('Mewtwo psychic floating sleek lavender humanoid with purple tail and glowing psychic orb');
-  assert.equal(mewtwo.kind, 'psychic');
-  assert.equal(mewtwo.secondary, '#7e3af2');
+  const esper = describeFlyer('Astral Esper floating sleek lavender psychic sentinel with violet tail and glowing plasma orb');
+  assert.equal(esper.kind, 'psychic');
+  assert.equal(esper.secondary, '#7e3af2');
 
-  const thor = describeFlyer('Thor god of thunder with winged silver helmet, crimson cape, Mjolnir hammer, and blue lightning');
-  assert.equal(thor.kind, 'thunder');
-  assert.equal(thor.accent, '#38e8ff');
+  const thunder = describeFlyer('Thunder Knight with winged silver helm, crimson cloak, glowing runic storm hammer, and electric cyan lightning');
+  assert.equal(thunder.kind, 'thunder');
+  assert.equal(thunder.accent, '#38e8ff');
 
   const s = fixture();
   s.flyer = {

@@ -738,8 +738,8 @@ function matchWorldVisual(text) {
   const exact = presets.find(([, prompt]) => prompt === text);
   if (exact) return { label: exact[0], thumb: worldThumbs[exact[0]] || '' };
   const d = describe(text || '');
-  const key = d.rainbowRoad
-    ? 'Rainbow Road'
+  const key = d.prismHighway
+    ? 'Prism Highway'
     : d.beachFlyover
       ? 'Beach Flyover'
       : d.volcano

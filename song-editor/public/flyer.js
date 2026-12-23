@@ -1340,7 +1340,7 @@ function buildUfo(spec) {
   };
 }
 
-function buildSaiyan(spec) {
+function buildSolarWarrior(spec) {
   const root = new T.Group();
   const body = new T.Group();
   root.add(body);
@@ -1389,14 +1389,14 @@ function buildSaiyan(spec) {
     sashTails.push({ piv, sx });
   }
 
-  // Head + determined Super Saiyan face + iconic 15-spike golden hair crown
+  // Head + determined Solar Warrior face + iconic 15-spike golden hair crown
   const headGroup = new T.Group();
   headGroup.position.set(0, 0.14, -0.78);
   const head = new T.Mesh(new T.SphereGeometry(0.31, 18, 16), skinMat);
   head.scale.set(0.95, 1.0, 1.02);
   headGroup.add(head);
 
-  // Sharp Super Saiyan teal eyes + golden brows
+  // Sharp Solar Warrior teal eyes + golden brows
   for (const s of [-1, 1]) {
     const eye = new T.Mesh(new T.SphereGeometry(0.044, 8, 8), eyeMat);
     eye.position.set(s * 0.11, 0.02, -0.28);
@@ -1408,7 +1408,7 @@ function buildSaiyan(spec) {
     headGroup.add(brow);
   }
 
-  // Layered multi-spike golden Super Saiyan hair flaring upward and back
+  // Layered multi-spike golden Solar Warrior hair flaring upward and back
   const spikeSpecs = [
     [0, 0.34, -0.02, -0.35, 0, 0, 0.14, 0.62],
     [-0.14, 0.32, -0.05, -0.28, 0, 0.32, 0.13, 0.56],
@@ -1484,7 +1484,7 @@ function buildSaiyan(spec) {
     legs.push({ lg, sx });
   }
 
-  // Translucent pulsing Super Saiyan golden ki aura shell + orbiting ki flame spikes
+  // Translucent pulsing Solar Warrior golden solar aura shell + orbiting solar flare spikes
   const auraShell = new T.Mesh(
     new T.SphereGeometry(1.15, 16, 14),
     new T.MeshBasicMaterial({
@@ -1591,7 +1591,7 @@ function buildPsychic(spec) {
   headGroup.add(neckTube);
   body.add(headGroup);
 
-  // Slender psychic arms reaching forward channeling an orbiting Shadow Ball
+  // Slender psychic arms reaching forward channeling an orbiting plasma orb
   const arms = [];
   for (const s of [-1, 1]) {
     const piv = new T.Group();
@@ -1637,7 +1637,7 @@ function buildPsychic(spec) {
     parent = seg;
   }
 
-  // Glowing Shadow Ball energy sphere hovering in front of hands + spinning psychic rings
+  // Glowing plasma orb energy sphere hovering in front of hands + spinning psychic rings
   const psiOrb = new T.Mesh(new T.SphereGeometry(0.24, 16, 16), orbMat);
   psiOrb.position.set(0, 0.02, -1.24);
   body.add(psiOrb);
@@ -1746,7 +1746,7 @@ function buildThunder(spec) {
   }
   body.add(headGroup);
 
-  // Lead right arm gripping Mjolnir stretched out in front
+  // Lead right arm gripping runic storm hammer stretched out in front
   const rArm = new T.Group();
   rArm.position.set(0.46, 0.04, -0.36);
   const rUpper = new T.Mesh(new T.CapsuleGeometry(0.12, 0.62, 6, 12), armorMat);
@@ -1756,9 +1756,9 @@ function buildThunder(spec) {
   rFist.position.set(0, 0, -0.78);
   rArm.add(rUpper, rFist);
 
-  // Mjolnir hammer (beveled silver block + glowing cyan rune bands + leather grip + lightning halo)
-  const mjolnir = new T.Group();
-  mjolnir.position.set(0, 0.02, -0.94);
+  // runic storm hammer hammer (beveled silver block + glowing cyan rune bands + leather grip + lightning halo)
+  const hammer = new T.Group();
+  hammer.position.set(0, 0.02, -0.94);
   const handle = new T.Mesh(new T.CylinderGeometry(0.045, 0.052, 0.55, 10), leatherMat);
   handle.rotation.x = Math.PI / 2;
   handle.position.z = 0.16;
@@ -1771,8 +1771,8 @@ function buildThunder(spec) {
     new T.MeshBasicMaterial({ color: '#38e8ff', transparent: true, opacity: 0.78, blending: T.AdditiveBlending, depthWrite: false }),
   );
   lightningRing.position.z = -0.18;
-  mjolnir.add(handle, hammerHead, runeBand, lightningRing);
-  rArm.add(mjolnir);
+  hammer.add(handle, hammerHead, runeBand, lightningRing);
+  rArm.add(hammer);
   body.add(rArm);
 
   // Trailing left arm
@@ -1798,7 +1798,7 @@ function buildThunder(spec) {
   // Flowing crimson Asgardian cape
   const cape = addClothCape(body, spec.secondary || '#c81e2b', 1.32, 3.0, 0.3, -0.32);
 
-  // Crackling electric cyan lightning arcs orbiting Thor + Mjolnir
+  // Crackling electric cyan lightning arcs orbiting Thunder Knight + storm hammer
   const arcs = [];
   for (let i = 0; i < 6; i++) {
     const bolt = new T.Mesh(
@@ -1855,7 +1855,7 @@ export class FlyerActor {
     if (!list.length) return;
 
     const builders = {
-      saiyan: buildSaiyan,
+      solar: buildSolarWarrior,
       psychic: buildPsychic,
       thunder: buildThunder,
       kid: buildKid,

@@ -6,9 +6,9 @@ export const flyerPresets = [
   ['Girl', 'Girl with medium brown hair flying in a purple adventure cape'],
   ['Boy', 'Small boy with longer blonde hair flying in a blue star suit and red cape'],
   ['Unicorn', 'White winged unicorn with rainbow mane and stardust trail'],
-  ['Goku', 'Goku Super Saiyan with golden spiky hair, orange and blue gi, and golden ki aura'],
-  ['Mewtwo', 'Mewtwo psychic floating sleek lavender humanoid with purple tail and glowing psychic orb'],
-  ['Thor', 'Thor god of thunder with winged silver helmet, crimson cape, Mjolnir hammer, and blue lightning'],
+  ['Solar Warrior', 'Solar Warrior with blazing golden spiky hair, amber and cobalt martial tunic, and radiant solar aura'],
+  ['Astral Esper', 'Astral Esper floating sleek lavender psychic sentinel with violet tail and glowing plasma orb'],
+  ['Thunder Knight', 'Thunder Knight with winged silver helm, crimson cloak, glowing runic storm hammer, and electric cyan lightning'],
   ['Caped Hero', 'Caped superhero in royal blue suit with flowing crimson cape and gold emblem'],
   ['Flying Cat', 'Orange tabby flying cat with flowing crimson cape and stardust trail'],
   ['Flying Dog', 'Golden flying dog with flowing crimson cape and stardust trail'],
@@ -79,24 +79,24 @@ export function describeFlyer(raw = '') {
   const s = text.toLowerCase();
 
   let kind = 'hero';
-  if (/\b(goku|saiyan|super ?saiyan|vegeta|gohan|dbz|kamehameha)\b/.test(s)) kind = 'saiyan';
-  else if (/\b(mewtwo|mew|psychic|telekinetic|esper)\b/.test(s)) kind = 'psychic';
-  else if (/\b(thor|mjolnir|asgard|asgardian|thunder ?god|stormbreaker)\b/.test(s)) kind = 'thunder';
+  if (/\b(solar ?warrior|solar ?hero|aura ?fighter|martial ?tunic|spiky ?hair|golden ?aura)\b/.test(s)) kind = 'solar';
+  else if (/\b(astral ?esper|psychic|telekinetic|esper|plasma ?orb)\b/.test(s)) kind = 'psychic';
+  else if (/\b(thunder ?knight|storm ?knight|storm ?hammer|thunder ?hero|winged ?helm)\b/.test(s)) kind = 'thunder';
   else if (/\b(kid|child|girl|boy|toddler|princess|prince|explorer)\b/.test(s)) kind = 'kid';
-  else if (/\b(cat|kitty|kitten|feline|tabby|nyan|panther|cheetah|leopard|lion|tiger|lynx)\b/.test(s)) kind = 'cat';
-  else if (/\b(dog|puppy|pup|doggy|canine|hound|corgi|husky|retriever|beagle|labrador|poodle|bulldog|krypto|wolf|fox|shiba)\b/.test(s))
+  else if (/\b(cat|kitty|kitten|feline|tabby|panther|cheetah|leopard|lion|tiger|lynx)\b/.test(s)) kind = 'cat';
+  else if (/\b(dog|puppy|pup|doggy|canine|hound|corgi|husky|retriever|beagle|labrador|poodle|bulldog|wolf|fox|shiba)\b/.test(s))
     kind = 'dog';
   else if (/\b(unicorn|pegasus|alicorn|horse|pony|stallion|reindeer|deer|pegacorn)\b/.test(s)) kind = 'unicorn';
   else if (/\b(dragon|wyvern|wyrm|gargoyle|pterodactyl|dinosaur|bat|hydra|serpent)\b/.test(s)) kind = 'dragon';
   else if (/\b(phoenix|bird|eagle|hawk|falcon|owl|raven|crow|swan|dove|parrot|flamingo|seagull|griffin|gryphon)\b/.test(s))
     kind = 'bird';
-  else if (/\b(starfighter|fighter|jet|plane|airplane|x-?wing|spaceship|ship|rocket|shuttle|car|delorean|motorcycle|bike|drone|glider|missile)\b/.test(s))
+  else if (/\b(starfighter|fighter|jet|plane|airplane|spaceship|ship|rocket|shuttle|car|motorcycle|bike|drone|glider|missile)\b/.test(s))
     kind = 'craft';
   else if (/\b(whale|dolphin|shark|manta|ray|fish|orca|leviathan|turtle|jellyfish)\b/.test(s)) kind = 'whale';
   else if (/\b(butterfly|moth|dragonfly|bee|wasp|firefly)\b/.test(s)) kind = 'butterfly';
   else if (/\b(ufo|saucer|alien|comet|meteor|planet|orb)\b/.test(s)) kind = 'ufo';
   else if (
-    /\b(dreadlocks?|dreads?|locs?|superman|hero|superhero|batman|iron ?man|thor|wonder|captain|caped|cape|angel|fairy|wizard|witch|astronaut|spaceman|surfer|hoverboard|knight|samurai|ninja|robot|mech|cyborg|santa|flash|goku|person|human|man|woman|builder|creator)\b/.test(
+    /\b(dreadlocks?|dreads?|locs?|hero|superhero|vigilante|armored|guardian|caped|cape|angel|fairy|wizard|witch|astronaut|spaceman|surfer|hoverboard|knight|samurai|ninja|robot|mech|cyborg|runner|person|human|man|woman|builder|creator)\b/.test(
       s,
     )
   )
@@ -109,7 +109,7 @@ export function describeFlyer(raw = '') {
   const ice = /\b(ice|frost|frozen|snow|glacier|crystal)\b/.test(s);
 
   const defaults = {
-    saiyan: { primary: '#f46a1f', secondary: '#1d4ed8', accent: '#ffd84d', trail: 'fire' },
+    solar: { primary: '#f59e0b', secondary: '#1e40af', accent: '#fde047', trail: 'fire' },
     psychic: { primary: '#e4dff2', secondary: '#7e3af2', accent: '#e879f9', trail: 'neon' },
     thunder: { primary: '#334155', secondary: '#c81e2b', accent: '#38e8ff', trail: 'neon' },
     kid: { primary: '#a855f7', secondary: '#f472b6', accent: '#fde047', trail: 'stardust' },
@@ -126,7 +126,7 @@ export function describeFlyer(raw = '') {
   }[kind];
 
   const cols = extractColors(s);
-  const preserveCanonical = ['saiyan', 'psychic', 'thunder'].includes(kind);
+  const preserveCanonical = ['solar', 'psychic', 'thunder'].includes(kind);
   let primary = (!preserveCanonical && cols[0]) || defaults.primary;
   let secondary = (!preserveCanonical && cols[1]) || defaults.secondary;
   let accent = (!preserveCanonical && cols[2]) || defaults.accent;
@@ -141,11 +141,11 @@ export function describeFlyer(raw = '') {
       primary = '#14b8a6';
       secondary = '#f472b6';
       accent = '#fde047';
-    } else if (/\bbatman\b/.test(s) && !cols.length) {
+    } else if (/\b(shadow ?knight|vigilante|night ?knight)\b/.test(s) && !cols.length) {
       primary = '#1e2433';
       secondary = '#111622';
       accent = '#fbbf24';
-    } else if (/\biron ?man\b/.test(s) && !cols.length) {
+    } else if (/\b(armored ?hero|exo ?suit)\b/.test(s) && !cols.length) {
       primary = '#c81e1e';
       secondary = '#fbbf24';
       accent = '#38e8ff';
@@ -195,14 +195,14 @@ export function describeFlyer(raw = '') {
       primary = '#1e2433';
       secondary = '#a855f7';
       accent = '#f4f7ff';
-    } else if (/\bnyan\b/.test(s)) {
+    } else if (/\b(prism|rainbow)\b/.test(s)) {
       primary = '#94a3b8';
       secondary = '#f472b6';
       accent = '#fde047';
     }
   }
   if (kind === 'dog' && !cols.length) {
-    if (/\bkrypto\b/.test(s)) {
+    if (/\b(super ?dog|hero ?dog|caped)\b/.test(s)) {
       primary = '#f4f7ff';
       secondary = '#dc2626';
       accent = '#fbbf24';
@@ -236,7 +236,7 @@ export function describeFlyer(raw = '') {
     /\b(wing|winged|wings|pegasus|alicorn|angel|fairy|valkyrie)\b/.test(s);
   const hasCape =
     ((kind === 'hero' || kind === 'kid' || kind === 'cat' || kind === 'dog') &&
-      !/\b(no cape|capeless|iron ?man|astronaut|spaceman|surfer|fairy|angel|robot|mech)\b/.test(s)) ||
+      !/\b(no cape|capeless|armored ?hero|exo ?suit|astronaut|spaceman|surfer|fairy|angel|robot|mech)\b/.test(s)) ||
     /\b(cape|caped)\b/.test(s);
   const hasHorn =
     /\b(unicorn|alicorn|horn|horned|narwhal|pegacorn)\b/.test(s) ||
@@ -244,13 +244,13 @@ export function describeFlyer(raw = '') {
   const hasHalo = /\b(angel|halo|celestial)\b/.test(s) && kind === 'hero';
   const hasBroom = /\b(witch|broom)\b/.test(s);
   const hasBoard = /\b(surfer|hoverboard|skateboard|board)\b/.test(s);
-  const hasJetpack = /\b(iron ?man|astronaut|spaceman|jetpack|robot|mech|rocket)\b/.test(s) && kind === 'hero';
-  const hasHelmet = /\b(astronaut|spaceman|iron ?man|robot|mech|knight|cyber)\b/.test(s) && kind === 'hero';
+  const hasJetpack = /\b(armored ?hero|exo ?suit|astronaut|spaceman|jetpack|robot|mech|rocket)\b/.test(s) && kind === 'hero';
+  const hasHelmet = /\b(astronaut|spaceman|armored ?hero|exo ?suit|robot|mech|knight|cyber)\b/.test(s) && kind === 'hero';
   const hasDreads = /\b(dreadlocks?|dreads?|locs?)\b/.test(s) && kind === 'hero';
   const hasBeard = /\b(beard|bearded)\b/.test(s) && kind === 'hero';
   const hasLongHair = (/\bwoman\b/.test(s) || hairLength === 'long') && !hasDreads && kind === 'hero';
   const skinColor = /\bfair\b/.test(s) ? '#fde3d0' : hasDreads ? '#d69f7e' : '#f3c6a2';
-  const isCar = /\b(car|delorean|truck|cybertruck)\b/.test(s);
+  const isCar = /\b(car|coupe|hovercar|truck|cruiser)\b/.test(s);
   const isRocket = /\b(rocket|missile|shuttle)\b/.test(s);
 
   let scale = kind === 'kid' ? (isToddler ? 0.78 : 0.94) : 1;
@@ -259,7 +259,7 @@ export function describeFlyer(raw = '') {
 
   let trail = defaults.trail;
   if (/\b(no trail|trail off)\b/.test(s)) trail = 'none';
-  else if (/\b(rainbow|nyan)\b/.test(s)) trail = 'rainbow';
+  else if (/\b(rainbow|prism)\b/.test(s)) trail = 'rainbow';
   else if (fire) trail = 'fire';
   else if (neon) trail = 'neon';
   else if (/\b(stardust|sparkle|magic|fairy|star)\b/.test(s)) trail = 'stardust';
