@@ -1,0 +1,11 @@
+{
+  "name": "soundflight-song-editor-voice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node test/browser.mjs && node test/dialog.mjs && node test/worlds.mjs && node test/talk.mjs",
+    "test:latency": "node test/latency.mjs"
+  }
+}

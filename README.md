@@ -13,7 +13,7 @@ node -p "require('ws/package.json').version"
 node server/index.mjs
 ```
 
-Expect 172 and 8.23.4 from the version checks. The studio prints its temporary loopback URL on startup. For the separate editor, run `node song-editor/serve.mjs` from this directory. Use the URL printed by the intended process in a fresh browser profile. Both use OS-assigned ports. Stop each with Ctrl-C in its own terminal.
+Expect 172 and 8.23.4 from the version checks. The studio prints its temporary loopback URL on startup. For the separate editor, run `node song-editor/serve.mjs` from this directory. For the voice-and-beat editor (**Talk** + **Tap a beat** + split 3D flight), run `cd song-editor-voice && npm start` (serves on `http://127.0.0.1:4797/`; see `song-editor-voice/README.md`). Use the URL printed by the intended process in a fresh browser profile. Both use OS-assigned ports. Stop each with Ctrl-C in its own terminal.
 
 **Audio privacy warning**
 
