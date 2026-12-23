@@ -3,9 +3,9 @@
 export const flyerStunts = [
   { id: 'roll', label: 'Barrel Roll', short: 'Roll', key: '1', duration: 1.35, group: 'aero', stagger: 0.14 },
   { id: 'loop', label: 'Loop-the-Loop', short: 'Loop', key: '2', duration: 1.9, group: 'aero', stagger: 0.1 },
-  { id: 'corkscrew', label: 'Corkscrew', short: 'Spiral', key: '3', duration: 2.0, group: 'aero', stagger: 0.12 },
-  { id: 'dash', label: 'Mach Dash', short: 'Dash', key: '4', duration: 1.5, group: 'aero', stagger: 0.08 },
-  { id: 'backflip', label: 'Backflip Spin', short: 'Flip', key: '5', duration: 1.6, group: 'aero', stagger: 0.12 },
+  { id: 'dash', label: 'Mach Dash', short: 'Dash', key: '3', duration: 1.5, group: 'aero', stagger: 0.08 },
+  { id: 'skim', label: 'Dive Skim', short: 'Skim', key: '4', duration: 1.9, group: 'aero', stagger: 0.09 },
+  { id: 'invert', label: 'Inverted Glide', short: 'Invert', key: '5', duration: 2.5, group: 'aero', stagger: 0.12 },
   { id: 'burst', label: 'Bomb Burst', short: 'Burst', key: '6', duration: 2.35, group: 'squad', stagger: 0.0 },
   { id: 'helix', label: 'Squadron Helix', short: 'Helix', key: '7', duration: 2.45, group: 'squad', stagger: 0.0 },
   { id: 'power', label: 'Signature Power', short: 'Power', key: '8', duration: 2.0, group: 'power', stagger: 0.05 },
@@ -226,15 +226,15 @@ export function evalStunt(stuntId, t, { dir = 1, index = 0, count = 1 } = {}) {
 export function pickAutoStunt({ role = 'rms', count = 1, lastStunt = '', serial = 0 } = {}) {
   let pool;
   if (role === 'vocals' || role === 'lead') {
-    pool = ['power', 'loop', 'backflip', 'corkscrew'];
+    pool = ['power', 'loop', 'invert', 'skim'];
   } else if (role === 'bass') {
-    pool = count >= 2 ? ['burst', 'helix', 'power', 'loop'] : ['burst', 'loop', 'power', 'dash'];
+    pool = count >= 2 ? ['burst', 'helix', 'skim', 'power'] : ['skim', 'burst', 'loop', 'power'];
   } else if (role === 'drums') {
-    pool = ['dash', 'roll', 'corkscrew', 'backflip'];
+    pool = ['dash', 'roll', 'skim', 'loop'];
   } else {
     pool = count >= 2
-      ? ['loop', 'burst', 'power', 'dash', 'helix', 'corkscrew', 'backflip', 'roll']
-      : ['loop', 'power', 'dash', 'corkscrew', 'backflip', 'roll', 'burst', 'helix'];
+      ? ['loop', 'burst', 'power', 'dash', 'helix', 'skim', 'invert', 'roll']
+      : ['loop', 'power', 'dash', 'skim', 'invert', 'roll', 'burst', 'helix'];
   }
   const filtered = pool.filter((id) => id !== lastStunt);
   const list = filtered.length ? filtered : pool;
