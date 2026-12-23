@@ -76,7 +76,7 @@ export const DIFFICULTIES = {
 };
 
 export function difficultyConfig(id) {
-  return DIFFICULTIES[id] || DIFFICULTIES.medium;
+  return DIFFICULTIES[id] || DIFFICULTIES.easy;
 }
 
 export function multiplierFor(streak, overdrive = false) {
@@ -238,7 +238,7 @@ function extractAudioEvents(track, buffer, bpm, cfg) {
   return events;
 }
 
-export function chartSong(song, assets = new Map(), diffId = 'medium') {
+export function chartSong(song, assets = new Map(), diffId = 'easy') {
   const cfg = difficultyConfig(diffId);
   const score = plan(song);
   const bpm = Math.max(40, Math.min(220, song.bpm || 120));
@@ -414,7 +414,7 @@ export function scoreBucketKey(songTitle, diffId) {
     .trim()
     .toLowerCase()
     .slice(0, 64);
-  return `${cleanTitle}::${diffId || 'medium'}`;
+  return `${cleanTitle}::${diffId || 'easy'}`;
 }
 
 export function loadHighScores(storage = globalThis.localStorage) {

@@ -21,7 +21,7 @@ const CODE_TO_LANE = {
   KeyP: 3,
 };
 
-const JAM_PREFS_KEY = 'soundflight-jam-prefs-v1';
+const JAM_PREFS_KEY = 'soundflight-jam-prefs-v2';
 
 // Lightweight WebAudio feedback synth (miss thud, overdrive whoosh, fanfare)
 function createJamSfx() {
@@ -107,7 +107,7 @@ function createJamSfx() {
 
 export function createJamMode({ $, getSong, getAssets, player, startPlayback, stopPlayback, seekTo, sky, onHueBurst, notice }) {
   const sfx = createJamSfx();
-  let prefs = { difficulty: 'medium', noFail: true, sfx: true, offsetMs: 0 };
+  let prefs = { difficulty: 'easy', noFail: true, sfx: true, offsetMs: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem(JAM_PREFS_KEY) || '{}');
     if (saved && typeof saved === 'object') prefs = { ...prefs, ...saved };
