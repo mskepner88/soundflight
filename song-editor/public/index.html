@@ -114,7 +114,7 @@
           ><button id="flyer-btn" title="Add or customize a flying character">Flyer</button
           ><button id="video-btn" aria-pressed="false" title="Play a synced .mp4 music video in 3D or as a Jam Mode backdrop">Video</button
           ><button id="hue-btn" aria-pressed="false" title="Sync Philips Hue lights to stems and beats">Hue Lights</button
-          ><button id="jam-btn" title="Play arcade rhythm mode with Space, I, O, P">Jam Mode</button
+          ><button id="jam-btn" title="Play arcade rhythm mode with D, F, J, K (or switch keys)">Jam Mode</button
           ><button id="expand">Expand</button>
         </div>
       </div>
@@ -159,6 +159,10 @@
             <label class="jam-inline"
               >Skill
               <select id="jam-diff" aria-label="Jam Mode difficulty"></select>
+            </label>
+            <label class="jam-inline"
+              >Keys
+              <select id="jam-keys" aria-label="Jam Mode keyboard layout"></select>
             </label>
             <label class="jam-inline jam-check-inline">
               <input id="jam-nofail" type="checkbox" checked /> No-Fail
@@ -222,14 +226,19 @@
           <h2>Ready to Jam</h2>
           <p id="jam-chart-meta" class="jam-meta"></p>
           <div class="jam-keys-legend" aria-label="Keyboard controls">
-            <span class="jam-key lane-0"><kbd>SPACE</kbd> Lane 1</span>
-            <span class="jam-key lane-1"><kbd>I</kbd> Lane 2</span>
-            <span class="jam-key lane-2"><kbd>O</kbd> Lane 3</span>
-            <span class="jam-key lane-3"><kbd>P</kbd> Lane 4</span>
+            <span class="jam-key lane-0"><kbd>D</kbd> Lane 1</span>
+            <span class="jam-key lane-1"><kbd>F</kbd> Lane 2</span>
+            <span class="jam-key lane-2"><kbd>J</kbd> Lane 3</span>
+            <span class="jam-key lane-3"><kbd>K</kbd> Lane 4</span>
+          </div>
+          <div class="jam-layout-row">
+            <span class="jam-layout-label">Keys</span>
+            <div id="jam-layout-pills" class="jam-layout-pills" role="group" aria-label="Choose keyboard layout"></div>
           </div>
           <p class="jam-tips">
             Hold keys through glowing tails for sustain points. Hit mint Star Phrases to charge Star Power, then tap
-            <kbd>Shift</kbd> or <kbd>Enter</kbd> for <strong>2x Overdrive</strong> (up to 8x).
+            <span id="jam-overdrive-hint"><kbd>Space</kbd>, <kbd>Shift</kbd>, or <kbd>Enter</kbd></span> for
+            <strong>2x Overdrive</strong> (up to 8x).
           </p>
           <div class="jam-modal-actions">
             <button id="jam-play-btn" type="button" class="gold jam-cta">Start Jam (Space)</button>
@@ -267,10 +276,10 @@
         </div>
 
         <div id="jam-touch-pads" class="jam-touch-pads" aria-label="Touch rhythm pads">
-          <button type="button" class="jam-pad lane-0" data-lane="0"><span>SPACE</span></button>
-          <button type="button" class="jam-pad lane-1" data-lane="1"><span>I</span></button>
-          <button type="button" class="jam-pad lane-2" data-lane="2"><span>O</span></button>
-          <button type="button" class="jam-pad lane-3" data-lane="3"><span>P</span></button>
+          <button type="button" class="jam-pad lane-0" data-lane="0"><span>D</span></button>
+          <button type="button" class="jam-pad lane-1" data-lane="1"><span>F</span></button>
+          <button type="button" class="jam-pad lane-2" data-lane="2"><span>J</span></button>
+          <button type="button" class="jam-pad lane-3" data-lane="3"><span>K</span></button>
         </div>
       </div>
     </section>

@@ -2064,3 +2064,42 @@ body.stage-video-backdrop .trick-bar {
     gap: 8px;
   }
 }
+
+.jam-layout-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+.jam-layout-label {
+  font: 700 10.5px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+}
+.jam-layout-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.jam-layout-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 17, 38, 0.85);
+  color: #ddd6fe;
+  font: 650 11.5px/1 var(--mono);
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.jam-layout-pill:hover {
+  border-color: #a855f7;
+  color: #ffffff;
+}
+.jam-layout-pill[aria-pressed='true'] {
+  background: #133936;
+  border-color: #2dd4bf;
+  color: #ccfbf1;
+}

@@ -1,11 +1,44 @@
 // 4-lane arcade rhythm auto-charter, timing windows, scoring, and high scores for SoundFlight.
 import { plan, resolveVisual } from './song.js';
 
+export const KEY_LAYOUTS = {
+  dfjk: {
+    id: 'dfjk',
+    label: 'D F J K',
+    hint: 'Two-hand home row',
+    codes: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'],
+    labels: ['D', 'F', 'J', 'K'],
+    spaceOverdrive: true,
+  },
+  asdf: {
+    id: 'asdf',
+    label: 'A S D F',
+    hint: 'Left-hand classic',
+    codes: ['KeyA', 'KeyS', 'KeyD', 'KeyF'],
+    labels: ['A', 'S', 'D', 'F'],
+    spaceOverdrive: true,
+  },
+  siop: {
+    id: 'siop',
+    label: 'SPACE I O P',
+    hint: 'Soundflight Classic',
+    codes: ['Space', 'KeyI', 'KeyO', 'KeyP'],
+    labels: ['SPACE', 'I', 'O', 'P'],
+    spaceOverdrive: false,
+  },
+};
+
+export const DEFAULT_KEY_LAYOUT = 'dfjk';
+
+export function keyLayoutConfig(id = DEFAULT_KEY_LAYOUT) {
+  return KEY_LAYOUTS[id] || KEY_LAYOUTS[DEFAULT_KEY_LAYOUT];
+}
+
 export const LANES = [
-  { id: 0, key: 'Space', code: 'Space', label: 'SPACE', color: '#d946ef', glow: '#f5d0fe' },
-  { id: 1, key: 'i', code: 'KeyI', label: 'I', color: '#2dd4bf', glow: '#99f6e4' },
-  { id: 2, key: 'o', code: 'KeyO', label: 'O', color: '#fb923c', glow: '#fed7aa' },
-  { id: 3, key: 'p', code: 'KeyP', label: 'P', color: '#f43f5e', glow: '#fecdd3' },
+  { id: 0, key: 'd', code: 'KeyD', label: 'D', color: '#d946ef', glow: '#f5d0fe' },
+  { id: 1, key: 'f', code: 'KeyF', label: 'F', color: '#2dd4bf', glow: '#99f6e4' },
+  { id: 2, key: 'j', code: 'KeyJ', label: 'J', color: '#fb923c', glow: '#fed7aa' },
+  { id: 3, key: 'k', code: 'KeyK', label: 'K', color: '#f43f5e', glow: '#fecdd3' },
 ];
 
 export const DIFFICULTIES = {

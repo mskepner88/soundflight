@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { fresh } from '../public/song.js';
 import {
   LANES,
+  KEY_LAYOUTS,
+  DEFAULT_KEY_LAYOUT,
+  keyLayoutConfig,
   chartSong,
   multiplierFor,
   scoreHit,
@@ -34,11 +37,18 @@ function makeFakeAudioBuffer(bpm = 128, duration = 12, sr = 8000) {
   };
 }
 
-test('LANES map Space, I, O, P cleanly in order', () => {
+test('LANES default to D, F, J, K and KEY_LAYOUTS expose D F J K, A S D F, and SPACE I O P', () => {
+  assert.equal(DEFAULT_KEY_LAYOUT, 'dfjk');
   assert.deepEqual(
     LANES.map((l) => l.code),
-    ['Space', 'KeyI', 'KeyO', 'KeyP'],
+    ['KeyD', 'KeyF', 'KeyJ', 'KeyK'],
   );
+  assert.deepEqual(Object.keys(KEY_LAYOUTS), ['dfjk', 'asdf', 'siop']);
+  assert.deepEqual(keyLayoutConfig('asdf').codes, ['KeyA', 'KeyS', 'KeyD', 'KeyF']);
+  assert.deepEqual(keyLayoutConfig('siop').codes, ['Space', 'KeyI', 'KeyO', 'KeyP']);
+  assert.equal(keyLayoutConfig('dfjk').spaceOverdrive, true);
+  assert.equal(keyLayoutConfig('siop').spaceOverdrive, false);
+  assert.equal(keyLayoutConfig('unknown').id, 'dfjk');
 });
 
 test('chartSong builds playable charts for synth songs with difficulty scaling and Star Phrases', () => {

@@ -1,7 +1,10 @@
-// SoundFlight Jam Mode: 3D perspective rhythm highway, Space/I/O/P gameplay,
+// SoundFlight Jam Mode: 3D perspective rhythm highway, switchable 4-lane keys (D/F/J/K, A/S/D/F, Space/I/O/P),
 // hold sustains, Star Power / Overdrive bonus mode, Rock Meter, and High Scores.
 import {
   LANES,
+  KEY_LAYOUTS,
+  DEFAULT_KEY_LAYOUT,
+  keyLayoutConfig,
   DIFFICULTIES,
   chartSong,
   difficultyConfig,
@@ -14,14 +17,7 @@ import {
   recordHighScore,
 } from './jam-chart.js';
 
-const CODE_TO_LANE = {
-  Space: 0,
-  KeyI: 1,
-  KeyO: 2,
-  KeyP: 3,
-};
-
-const JAM_PREFS_KEY = 'soundflight-jam-prefs-v2';
+const JAM_PREFS_KEY = 'soundflight-jam-prefs-v3';
 
 // Lightweight WebAudio feedback synth (miss thud, overdrive whoosh, fanfare)
 function createJamSfx() {
@@ -107,13 +103,19 @@ function createJamSfx() {
 
 export function createJamMode({ $, getSong, getAssets, player, startPlayback, stopPlayback, seekTo, sky, onHueBurst, notice }) {
   const sfx = createJamSfx();
-  let prefs = { difficulty: 'easy', noFail: true, sfx: true, offsetMs: 0 };
+  let prefs = { difficulty: 'easy', keyLayout: DEFAULT_KEY_LAYOUT, noFail: true, sfx: true, offsetMs: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem(JAM_PREFS_KEY) || '{}');
     if (saved && typeof saved === 'object') prefs = { ...prefs, ...saved };
   } catch {
     /* ignore */
   }
+  prefs.keyLayout = keyLayoutConfig(prefs.keyLayout).id;
+  const activeLayout = () => keyLayoutConfig(prefs.keyLayout);
+  const laneForCode = (code) => {
+    const idx = activeLayout().codes.indexOf(code);
+    return idx >= 0 ? idx : undefined;
+  };
   const savePrefs = () => {
     try {
       localStorage.setItem(JAM_PREFS_KEY, JSON.stringify(prefs));
@@ -714,12 +716,13 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       ctx2d.stroke();
 
       // Key badge below receptor
+      const keyLabel = activeLayout().labels[l] || lane.label;
       ctx2d.shadowBlur = 0;
-      ctx2d.font = `700 ${l === 0 ? 11 : 13}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx2d.font = `700 ${keyLabel.length > 1 ? 11 : 13}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx2d.textAlign = 'center';
       ctx2d.textBaseline = 'middle';
       ctx2d.fillStyle = pressed ? '#ffffff' : 'rgba(235, 240, 255, 0.82)';
-      ctx2d.fillText(lane.label, 0, ry + 18);
+      ctx2d.fillText(keyLabel, 0, ry + 18);
       ctx2d.restore();
     }
 
@@ -902,6 +905,62 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       };
     }
 
+    const syncKeyLayoutUi = () => {
+      const lay = activeLayout();
+      const sel = $('jam-keys');
+      if (sel) sel.value = lay.id;
+      const pills = $('jam-layout-pills');
+      if (pills) {
+        for (const b of pills.children) {
+          b.setAttribute('aria-pressed', String(b.dataset.layout === lay.id));
+        }
+      }
+      const legendKeys = document.querySelectorAll('#jam-start-card .jam-keys-legend .jam-key kbd');
+      legendKeys.forEach((el, idx) => {
+        if (lay.labels[idx]) el.textContent = lay.labels[idx];
+      });
+      const touchPads = document.querySelectorAll('#jam-touch-pads .jam-pad[data-lane] span');
+      touchPads.forEach((el, idx) => {
+        if (lay.labels[idx]) el.textContent = lay.labels[idx];
+      });
+      const odHint = $('jam-overdrive-hint');
+      if (odHint) {
+        odHint.innerHTML = lay.spaceOverdrive
+          ? '<kbd>Space</kbd>, <kbd>Shift</kbd>, or <kbd>Enter</kbd>'
+          : '<kbd>Shift</kbd> or <kbd>Enter</kbd>';
+      }
+    };
+
+    const applyKeyLayout = (id) => {
+      prefs.keyLayout = keyLayoutConfig(id).id;
+      heldLanes = [false, false, false, false];
+      savePrefs();
+      syncKeyLayoutUi();
+    };
+
+    const keySel = $('jam-keys');
+    if (keySel) {
+      keySel.replaceChildren(...Object.values(KEY_LAYOUTS).map((k) => new Option(k.label, k.id)));
+      keySel.onchange = () => applyKeyLayout(keySel.value);
+    }
+
+    const layoutPills = $('jam-layout-pills');
+    if (layoutPills) {
+      layoutPills.replaceChildren(
+        ...Object.values(KEY_LAYOUTS).map((k) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'jam-layout-pill';
+          b.dataset.layout = k.id;
+          b.title = k.hint;
+          b.textContent = k.label;
+          b.onclick = () => applyKeyLayout(k.id);
+          return b;
+        }),
+      );
+    }
+    syncKeyLayoutUi();
+
     const noFailEl = $('jam-nofail');
     if (noFailEl) {
       noFailEl.checked = prefs.noFail;
@@ -1030,7 +1089,13 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
           startJam();
           return;
         }
-        if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Enter' || e.code === 'KeyB') && !e.repeat) {
+        const isOverdriveKey =
+          e.code === 'ShiftLeft' ||
+          e.code === 'ShiftRight' ||
+          e.code === 'Enter' ||
+          e.code === 'KeyB' ||
+          (e.code === 'Space' && activeLayout().spaceOverdrive);
+        if (isOverdriveKey && !e.repeat) {
           if (running) {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -1038,7 +1103,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
           }
           return;
         }
-        const lane = CODE_TO_LANE[e.code];
+        const lane = laneForCode(e.code);
         if (lane !== undefined) {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -1052,7 +1117,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       'keyup',
       (e) => {
         if (!open) return;
-        const lane = CODE_TO_LANE[e.code];
+        const lane = laneForCode(e.code);
         if (lane !== undefined) {
           e.preventDefault();
           e.stopImmediatePropagation();
