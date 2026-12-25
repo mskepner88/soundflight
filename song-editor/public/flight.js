@@ -44,7 +44,7 @@ export class Flight {
     this.camera.rotation.order = 'YXZ';
     this.p = description;
     this.land = landscape(description);
-    this.air = atmosphere(this.scene, description, this.quality);
+    this.air = atmosphere(this.scene, description, this.quality, renderer);
     this.terrain = terrain(description, this.land, this.quality, this.air.lighting);
     this.chunks = new Map();
     this.distance = 0;
@@ -474,12 +474,13 @@ export class Flight {
     }
     this.flashLevel = Math.max(0, this.flashLevel - dt * 1.45);
     if (!this.reduced && this.quality.bloom && this.bloom) {
-      const bloomStrength = (this.p.night ? 0.52 : 0.34) + (metrics.rms || 0) * 0.32;
+      const brightWorld = !this.p.night && (this.p.time === 'day' || this.p.cloudPalace);
+      const bloomStrength = (this.p.night ? 0.64 : brightWorld ? 0.24 : 0.36) + (metrics.rms || 0) * 0.28;
       this.bloom.render(this.scene, c, {
         strength: bloomStrength,
-        threshold: this.p.night ? 0.58 : 0.78,
+        threshold: this.p.night ? 0.5 : brightWorld ? 1.05 : 0.85,
         flash: this.flashLevel,
-        vignette: 0.055,
+        vignette: 0.075,
       });
     } else {
       this.renderer.render(this.scene, c);

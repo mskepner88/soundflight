@@ -45,10 +45,14 @@ void main() {
   vec3 base = texture2D(tScene, vUv).rgb;
   vec3 bloom = texture2D(tBloom, vUv).rgb;
   vec3 col = base + bloom * uStrength;
+  // Subtle cinematic vibrance + warm-highlight / cool-shadow split grade (pre-ACES linear!)
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(lum), col, 1.14);
+  col *= mix(vec3(0.95, 0.98, 1.05), vec3(1.05, 1.01, 0.96), smoothstep(0.08, 0.75, lum));
   if (uVignette > 0.001) {
     vec2 centered = (vUv - 0.5) * 2.0;
     float vig = 1.0 - dot(centered, centered) * uVignette;
-    col *= clamp(vig, 0.82, 1.0);
+    col *= clamp(vig, 0.78, 1.0);
   }
   col = mix(col, vec3(0.92, 0.88, 1.0), clamp(uFlash, 0.0, 0.72));
   gl_FragColor = vec4(col, 1.0);

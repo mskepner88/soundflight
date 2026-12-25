@@ -47,10 +47,10 @@ function cliffMaterial(p, quality, lighting, rockPbr) {
     ? new T.MeshStandardMaterial({
         vertexColors: true,
         normalMap: quality.normalMaps ? rockPbr.normalMap : null,
-        normalScale: new T.Vector2(0.42, 0.42),
+        normalScale: new T.Vector2(0.85, 0.85),
         roughnessMap: quality.roughnessMaps ? rockPbr.roughnessMap : null,
-        roughness: 0.92,
-        metalness: 0.04,
+        roughness: 0.9,
+        metalness: 0.06,
       })
     : new T.MeshLambertMaterial({ vertexColors: true });
   const bands = (
@@ -149,15 +149,15 @@ export function terrain(p, land, quality = resolveQualityConfig('cinematic'), li
           vertexColors: true,
           map: groundPbr.map,
           normalMap: quality.normalMaps ? groundPbr.normalMap : null,
-          normalScale: new T.Vector2(biome === 'sand' ? 0.42 : 0.46, biome === 'sand' ? 0.42 : 0.46),
+          normalScale: new T.Vector2(biome === 'sand' ? 0.65 : 0.72, biome === 'sand' ? 0.65 : 0.72),
           roughnessMap: quality.roughnessMaps ? groundPbr.roughnessMap : null,
-          roughness: biome === 'snow' ? 0.72 : 0.94,
-          metalness: biome === 'city' ? 0.1 : 0.02,
+          roughness: biome === 'snow' ? 0.68 : biome === 'city' ? 0.95 : 0.94,
+          metalness: biome === 'city' ? 0.32 : 0.04,
         }),
         lighting,
         {
           volumetricFog: quality.volumetricFog,
-          fresnel: quality.fresnel ? (biome === 'snow' ? 0.22 : 0.1) : 0,
+          fresnel: quality.fresnel ? (biome === 'snow' ? 0.28 : biome === 'city' ? 0.22 : 0.14) : 0,
           cacheTag: `ground-${biome}`,
         },
       )
@@ -167,15 +167,15 @@ export function terrain(p, land, quality = resolveQualityConfig('cinematic'), li
     ? applyCinematicMaterial(
         new T.MeshStandardMaterial({
           normalMap: quality.normalMaps && !p.cloudPalace ? rockPbr.normalMap : null,
-          normalScale: new T.Vector2(0.22, 0.22),
+          normalScale: new T.Vector2(0.35, 0.35),
           roughnessMap: quality.roughnessMaps && !p.cloudPalace ? rockPbr.roughnessMap : null,
-          roughness: p.cloudPalace ? 0.36 : 0.76,
-          metalness: p.cloudPalace ? 0.08 : 0.12,
+          roughness: p.cloudPalace ? 0.28 : 0.72,
+          metalness: p.cloudPalace ? 0.14 : 0.18,
         }),
         lighting,
         {
           volumetricFog: quality.volumetricFog,
-          fresnel: quality.fresnel ? (p.cloudPalace ? 0.28 : 0.15) : 0,
+          fresnel: quality.fresnel ? (p.cloudPalace ? 0.34 : 0.2) : 0,
           cacheTag: p.cloudPalace ? 'solid-marble' : 'solid',
         },
       )
@@ -222,17 +222,17 @@ export function terrain(p, land, quality = resolveQualityConfig('cinematic'), li
           map: facade?.map || null,
           emissiveMap: facade?.emissiveMap || null,
           emissive: 0xffffff,
-          emissiveIntensity: nightTime ? 1.18 : 0.45,
+          emissiveIntensity: nightTime ? 1.48 : 0.55,
           normalMap: quality.normalMaps ? facade?.normalMap || null : null,
-          normalScale: new T.Vector2(0.85, 0.85),
+          normalScale: new T.Vector2(1.05, 1.05),
           roughnessMap: quality.roughnessMaps ? facade?.roughnessMap || null : null,
           roughness: 0.92,
-          metalness: 0.44,
+          metalness: 0.68,
         }),
         lighting,
         {
           volumetricFog: quality.volumetricFog,
-          fresnel: quality.fresnel ? 0.22 : 0,
+          fresnel: quality.fresnel ? 0.32 : 0,
           cacheTag: 'tower',
         },
       )
@@ -316,7 +316,7 @@ export function terrain(p, land, quality = resolveQualityConfig('cinematic'), li
           const avgNbr =
             (ground(x + 2.5, s) + ground(x - 2.5, s) + ground(x, s + 2.5) + ground(x, s - 2.5)) * 0.25;
           const cavity = Math.max(0, avgNbr - y);
-          ao = T.MathUtils.clamp(1.03 - cavity * 0.14, 0.6, 1.04);
+          ao = T.MathUtils.clamp(1.05 - cavity * 0.22, 0.45, 1.06);
         }
         color.copy(soil);
         if (p.cloudPalace) {

@@ -71,52 +71,52 @@ export function getTerrainPbrSet(biome = 'grass') {
       let g = 0.92;
 
       if (biome === 'sand') {
-        // Gentle wind-rippled beach dunes + subtle sparkling silica micro-grain
-        const warp = periodicFbm(u, v, 4, 3, 11) * 0.32;
-        const ripple = Math.sin((v * 8 + warp * 3.5) * Math.PI * 2) * 0.5 + 0.5;
+        // Sculpted wind-rippled beach dunes + sparkling silica micro-grain
+        const warp = periodicFbm(u, v, 4, 3, 11) * 0.36;
+        const ripple = Math.sin((v * 10 + warp * 4.0) * Math.PI * 2) * 0.5 + 0.5;
         const fine = periodicNoise(u * 64, v * 64, 64, 17);
         const micro = periodicNoise(u * 128, v * 128, 128, 29);
-        h = ripple * 0.42 + fine * 0.38 + micro * 0.2;
-        const sparkle = micro > 0.92 ? 0.3 : 0.74 + fine * 0.16;
+        h = ripple * 0.5 + fine * 0.3 + micro * 0.2;
+        const sparkle = micro > 0.89 ? 0.16 : 0.72 + fine * 0.2;
         r = sparkle;
-        g = 0.93 + h * 0.07;
-        normalStrength = 1.15;
+        g = 0.88 + h * 0.12;
+        normalStrength = 1.95;
       } else if (biome === 'rock') {
-        // Layered sandstone/granite strata + crisp micro-cracks (balanced contrast)
+        // Sharp canyon sandstone strata + deep fracture cracks + mineral roughness split
         const strata = periodicFbm(u * 0.5, v * 2.0, 6, 4, 41);
         const crag = periodicFbm(u, v, 12, 4, 53);
         const crackRaw = Math.abs(periodicFbm(u, v, 8, 3, 71) - 0.5);
-        const crack = Math.min(1, crackRaw * 6.5);
-        h = (strata * 0.45 + crag * 0.55) * (0.55 + 0.45 * crack);
-        r = 0.58 + (1 - crack) * 0.32 + crag * 0.1;
-        g = 0.88 + h * 0.12;
-        normalStrength = 2.0;
+        const crack = Math.min(1, crackRaw * 7.5);
+        h = (strata * 0.45 + crag * 0.55) * (0.4 + 0.6 * crack);
+        r = 0.45 + (1 - crack) * 0.46 + crag * 0.12;
+        g = 0.82 + h * 0.18;
+        normalStrength = 3.2;
       } else if (biome === 'snow') {
-        // Soft sculpted drifts + crisp icy specular glint
+        // Sculpted snow drifts + bright ice crystal glints
         const drift = periodicFbm(u, v, 4, 4, 83);
         const glint = periodicNoise(u * 128, v * 128, 128, 97);
-        h = drift * 0.82 + glint * 0.18;
-        r = glint > 0.88 ? 0.22 : 0.48 + drift * 0.3;
-        g = 0.94 + h * 0.06;
-        normalStrength = 1.1;
+        h = drift * 0.8 + glint * 0.2;
+        r = glint > 0.84 ? 0.12 : 0.42 + drift * 0.34;
+        g = 0.92 + h * 0.08;
+        normalStrength = 1.65;
       } else if (biome === 'city') {
-        // Asphalt aggregate + subtle damp reflections & paving joints
+        // Wet rain-slicked urban asphalt & plaza tiles (glossy puddles vs gritty concrete!)
         const grit = periodicFbm(u, v, 16, 4, 101);
-        const damp = periodicFbm(u, v, 4, 3, 109);
-        const seamX = Math.min(x % 32, 32 - (x % 32)) < 1 ? 0.45 : 1;
-        const seamY = Math.min(y % 32, 32 - (y % 32)) < 1 ? 0.45 : 1;
-        h = grit * 0.72 * Math.min(seamX, seamY) + 0.18;
-        r = damp > 0.58 ? 0.24 + grit * 0.18 : 0.72 + grit * 0.2;
-        g = 0.9 + h * 0.1;
-        normalStrength = 1.35;
+        const puddle = periodicFbm(u, v, 4, 3, 109);
+        const seamX = Math.min(x % 32, 32 - (x % 32)) < 1 ? 0.3 : 1;
+        const seamY = Math.min(y % 32, 32 - (y % 32)) < 1 ? 0.3 : 1;
+        h = (puddle > 0.54 ? 0.52 : grit * 0.72 * Math.min(seamX, seamY) + 0.16);
+        r = puddle > 0.54 ? 0.08 + grit * 0.08 : 0.78 + grit * 0.18;
+        g = puddle > 0.54 ? 0.74 : 0.88 + h * 0.12;
+        normalStrength = 2.0;
       } else {
         // Grass / forest / organic earth
         const clumps = periodicFbm(u, v, 8, 4, 127);
         const blades = periodicNoise(u * 64, v * 64, 64, 139);
         h = clumps * 0.62 + blades * 0.38;
-        r = 0.74 + (1 - clumps) * 0.2;
-        g = 0.9 + h * 0.1;
-        normalStrength = 1.3;
+        r = 0.68 + (1 - clumps) * 0.26;
+        g = 0.86 + h * 0.14;
+        normalStrength = 2.0;
       }
 
       heights[i] = h;
@@ -250,19 +250,19 @@ export function createBuildingFacadeMaps(seed, time, { pbr = true } = {}) {
       }
 
       if (pbr) {
-        // Recessed glossy glass panes vs raised matte concrete mullions
-        const glassRough = lit ? 0.24 : 0.12 + rand() * 0.08;
+        // Recessed mirror-glossy glass panes vs raised matte concrete mullions
+        const glassRough = lit ? 0.18 : 0.06 + rand() * 0.06;
         for (let py = y + 2; py < Math.min(h, y + 12); py++) {
           for (let px = x + 2; px < Math.min(w, x + 14); px++) {
             const idx = py * w + px;
-            heights[idx] = 0.22;
+            heights[idx] = 0.14;
             rough[idx] = glassRough;
           }
         }
       }
     }
     if (pbr && aoMult < 0.99) {
-      actx.fillStyle = `rgba(6, 9, 16, ${(1 - aoMult) * 0.78})`;
+      actx.fillStyle = `rgba(4, 7, 14, ${(1 - aoMult) * 0.88})`;
       actx.fillRect(0, y, w, 16);
     }
   }
@@ -413,15 +413,15 @@ uniform vec3 uSfSssColor;
   vec3 sfV = normalize( geometryViewDir );
   vec3 sfN = normalize( geometryNormal );
   if ( uSfFresnel > 0.001 ) {
-    float sfRim = pow( 1.0 - clamp( abs( dot( sfN, sfV ) ), 0.0, 1.0 ), 3.1 );
-    reflectedLight.directSpecular += uSfRimColor * sfRim * uSfFresnel;
+    float sfRim = pow( 1.0 - clamp( abs( dot( sfN, sfV ) ), 0.0, 1.0 ), 2.6 );
+    reflectedLight.directSpecular += uSfRimColor * sfRim * uSfFresnel * 1.45;
   }
   if ( uSfSss > 0.001 ) {
     vec3 sfL = normalize( ( viewMatrix * vec4( uSfSunDir, 0.0 ) ).xyz );
     vec3 sfBack = normalize( -sfL + sfN * 0.35 );
-    float sfTrans = pow( clamp( dot( sfV, sfBack ), 0.0, 1.0 ), 2.6 );
-    float sfWrap = clamp( ( dot( sfN, sfL ) + 0.55 ) / 1.55, 0.0, 1.0 );
-    reflectedLight.directDiffuse += diffuseColor.rgb * uSfSssColor * ( sfTrans * 0.95 + sfWrap * 0.22 ) * uSfSss;
+    float sfTrans = pow( clamp( dot( sfV, sfBack ), 0.0, 1.0 ), 2.2 );
+    float sfWrap = clamp( ( dot( sfN, sfL ) + 0.6 ) / 1.6, 0.0, 1.0 );
+    reflectedLight.directDiffuse += diffuseColor.rgb * uSfSssColor * ( sfTrans * 1.35 + sfWrap * 0.32 ) * uSfSss;
   }
 }`,
       );
@@ -436,12 +436,12 @@ uniform vec3 uSfSssColor;
   float sfDist = length( sfDelta );
   vec3 sfRay = sfDelta / max( sfDist, 0.0001 );
   float sfH = max( 0.0, vSfWorldPos.y - uSfFogBase );
-  float sfHeightWeight = 0.28 + 0.72 * exp( -sfH * uSfFogFalloff );
+  float sfHeightWeight = 0.34 + 0.92 * exp( -sfH * uSfFogFalloff );
   float sfD = sfDist * uSfFogDensity * sfHeightWeight;
   float sfFogFactor = 1.0 - exp( -( sfD * sfD ) );
-  float sfSunAmt = pow( max( dot( sfRay, normalize( uSfSunDir ) ), 0.0 ), 6.0 );
-  vec3 sfHaze = mix( uSfFogColor, uSfSunColor, clamp( sfSunAmt * uSfSunScatter, 0.0, 0.85 ) );
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, sfHaze, clamp( sfFogFactor, 0.0, 1.0 ) );
+  float sfSunAmt = pow( max( dot( sfRay, normalize( uSfSunDir ) ), 0.0 ), 4.5 );
+  vec3 sfHaze = mix( uSfFogColor, uSfSunColor * 1.15, clamp( sfSunAmt * uSfSunScatter, 0.0, 0.92 ) );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, sfHaze, clamp( sfFogFactor, 0.0, 0.95 ) );
 }
 #endif`,
       );
