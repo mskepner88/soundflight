@@ -14,8 +14,11 @@ varying vec2 vUv;
 void main() {
   vec3 col = texture2D(tDiffuse, vUv).rgb;
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  float soft = smoothstep(uThreshold - 0.14, uThreshold + 0.24, lum);
-  gl_FragColor = vec4(col * soft, 1.0);
+  float knee = max(0.18, uThreshold * 0.28);
+  float soft = smoothstep(uThreshold - knee, uThreshold + knee * 1.4, lum);
+  // Preserve vivid emissive highlights above 1.0 without washing out flat midtones
+  vec3 excess = max(col - vec3(uThreshold * 0.65), vec3(0.0));
+  gl_FragColor = vec4(mix(col * soft, excess * 1.25, 0.45) * soft, 1.0);
 }`;
 
 const BLUR_FRAG = `
@@ -36,19 +39,28 @@ uniform sampler2D tScene;
 uniform sampler2D tBloom;
 uniform float uStrength;
 uniform float uFlash;
+uniform float uVignette;
 varying vec2 vUv;
 void main() {
   vec3 base = texture2D(tScene, vUv).rgb;
   vec3 bloom = texture2D(tBloom, vUv).rgb;
   vec3 col = base + bloom * uStrength;
+  if (uVignette > 0.001) {
+    vec2 centered = (vUv - 0.5) * 2.0;
+    float vig = 1.0 - dot(centered, centered) * uVignette;
+    col *= clamp(vig, 0.82, 1.0);
+  }
   col = mix(col, vec3(0.92, 0.88, 1.0), clamp(uFlash, 0.0, 0.72));
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 
-// Lightweight, zero-dependency half-res separable Gaussian bloom pipeline for Soundflight.
+// Lightweight, zero-dependency half-res separable Gaussian bloom pipeline with HDR HalfFloat support.
 export class BloomPipeline {
-  constructor(renderer) {
+  constructor(renderer, { hdr = true } = {}) {
     this.renderer = renderer;
+    this.hdr = !!hdr && !!renderer?.capabilities?.isWebGL2;
     this.width = 0;
     this.height = 0;
     this.sceneRT = null;
@@ -82,9 +94,11 @@ export class BloomPipeline {
         tBloom: { value: null },
         uStrength: { value: 0.42 },
         uFlash: { value: 0.0 },
+        uVignette: { value: 0.04 },
       },
       depthTest: false,
       depthWrite: false,
+      toneMapped: true,
     });
   }
 
@@ -99,7 +113,8 @@ export class BloomPipeline {
     this.sceneRT?.dispose();
     this.blurA?.dispose();
     this.blurB?.dispose();
-    const opts = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat };
+    const type = this.hdr ? T.HalfFloatType : T.UnsignedByteType;
+    const opts = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, type };
     this.sceneRT = new T.WebGLRenderTarget(w, h, { ...opts, depthBuffer: true, stencilBuffer: false });
     const bw = Math.max(2, Math.floor(w * 0.5));
     const bh = Math.max(2, Math.floor(h * 0.5));
@@ -107,7 +122,7 @@ export class BloomPipeline {
     this.blurB = new T.WebGLRenderTarget(bw, bh, { ...opts, depthBuffer: false });
   }
 
-  render(scene, camera, { strength = 0.42, threshold = 0.68, flash = 0.0 } = {}) {
+  render(scene, camera, { strength = 0.42, threshold = 0.68, flash = 0.0, vignette = 0.055 } = {}) {
     this.ensureTargets();
     const r = this.renderer;
     const prevTarget = r.getRenderTarget();
@@ -124,12 +139,12 @@ export class BloomPipeline {
     r.setRenderTarget(this.blurA);
     r.render(this.postScene, this.ortho);
 
-    // 3. Separable 2-pass blur (2 iterations for wide soft glow)
+    // 3. Separable 2-pass blur (2 iterations for wide soft emissive glow)
     const tx = 1.5 / this.blurA.width;
     const ty = 1.5 / this.blurA.height;
     this.quad.material = this.blurMat;
     for (let pass = 0; pass < 2; pass++) {
-      const mul = pass === 0 ? 1.0 : 1.85;
+      const mul = pass === 0 ? 1.0 : 1.9;
       this.blurMat.uniforms.tDiffuse.value = this.blurA.texture;
       this.blurMat.uniforms.uDir.value.set(tx * mul, 0);
       r.setRenderTarget(this.blurB);
@@ -146,6 +161,7 @@ export class BloomPipeline {
     this.compMat.uniforms.tBloom.value = this.blurA.texture;
     this.compMat.uniforms.uStrength.value = strength;
     this.compMat.uniforms.uFlash.value = flash;
+    this.compMat.uniforms.uVignette.value = vignette;
     this.quad.material = this.compMat;
     r.setRenderTarget(prevTarget);
     r.render(this.postScene, this.ortho);

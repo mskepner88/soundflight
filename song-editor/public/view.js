@@ -2,6 +2,11 @@ import * as THREE from './vendor/three.module.js';
 import { describe } from './landscape.js';
 import { createWorld, hues } from './flight.js';
 import { patches, clamp, resolveVisual } from './song.js';
+import {
+  QUALITY_STORAGE_KEY,
+  normalizeQualityMode,
+  resolveQualityConfig,
+} from './pbr-textures.js';
 
 export const tone = (t) => {
   const v = resolveVisual(t);
@@ -30,11 +35,29 @@ export function view() {
     renderer,
     drag = null,
     last = performance.now();
+  let qualityMode = 'cinematic';
+  try {
+    const qp = new URLSearchParams(location.search).get('quality');
+    if (qp === 'classic' || qp === 'cinematic') qualityMode = qp;
+    else {
+      const saved = localStorage.getItem(QUALITY_STORAGE_KEY);
+      if (saved === 'classic' || saved === 'cinematic') qualityMode = saved;
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+  const activeQuality = () => resolveQualityConfig(qualityMode);
+  const applyRendererQuality = (q) => {
+    if (!renderer) return;
+    renderer.setPixelRatio(Math.min(q.pixelRatioCap, devicePixelRatio));
+    renderer.shadowMap.enabled = !!q.shadows;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  };
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
+    applyRendererQuality(activeQuality());
     new ResizeObserver(() => renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)).observe(
       canvas,
     );
@@ -44,11 +67,23 @@ export function view() {
     landEl.classList.add('webgl-error');
     landEl.textContent = 'WebGL 2 unavailable · editor remains usable';
   }
+  const syncQualityBtn = () => {
+    const qb = $('quality-btn');
+    if (!qb) return;
+    const isCin = qualityMode === 'cinematic';
+    qb.setAttribute('aria-pressed', String(isCin));
+    qb.classList.toggle('active', isCin);
+    qb.textContent = isCin ? 'Cinematic' : 'Classic';
+    qb.title = isCin
+      ? 'Cinematic PBR graphics active — click for Classic fast mode (G)'
+      : 'Classic fast mode active — click for Cinematic PBR graphics (G)';
+  };
   const syncResetBtn = () => {
     const b = $('reset-view');
     const ap = $('auto-pan');
     const apCheck = $('flyer-autopan');
     const tb = $('trick-bar');
+    syncQualityBtn();
     if (!world) return;
     const s = world.getCameraState();
     const hasFlyer =
@@ -102,20 +137,54 @@ export function view() {
     world?.resetCamera();
     syncResetBtn();
   });
+  const buildWorld = (text, { flash = false } = {}) => {
+    const prevCam = world?.getCameraState();
+    const prevDist = world?.distance || 0;
+    const prevElapsed = world?.elapsed || 0;
+    const d = describe(text);
+    const q = activeQuality();
+    applyRendererQuality(q);
+    $('land').textContent = d.label;
+    world?.dispose();
+    world = createWorld(renderer, d, q);
+    if (prevDist > 0) {
+      world.distance = prevDist;
+      world.elapsed = prevElapsed;
+      world.section = undefined;
+      world.loadSections();
+    }
+    if (flyerConfig) world.setFlyer(flyerConfig);
+    if (stageVideoOn && stageVideoEl) world.setStageVideo(stageVideoEl, true);
+    if (prevCam) world.setCameraState(prevCam);
+    if (flash) world.flash(0.45);
+    syncResetBtn();
+  };
   return {
     change(text, { flash = false } = {}) {
       if (!renderer || text === worldName) return;
-      const prevCam = world?.getCameraState();
       worldName = text;
-      const d = describe(text);
-      $('land').textContent = d.label;
-      world?.dispose();
-      world = createWorld(renderer, d);
-      if (flyerConfig) world.setFlyer(flyerConfig);
-      if (stageVideoOn && stageVideoEl) world.setStageVideo(stageVideoEl, true);
-      if (prevCam) world.setCameraState(prevCam);
-      if (flash) world.flash(0.45);
-      syncResetBtn();
+      buildWorld(text, { flash });
+    },
+    setQuality(mode) {
+      const next =
+        mode === undefined
+          ? qualityMode === 'cinematic'
+            ? 'classic'
+            : 'cinematic'
+          : normalizeQualityMode(mode);
+      if (next === qualityMode) return qualityMode;
+      qualityMode = next;
+      try {
+        localStorage.setItem(QUALITY_STORAGE_KEY, qualityMode);
+      } catch {
+        /* Session only */
+      }
+      if (renderer && worldName) buildWorld(worldName, { flash: false });
+      else syncQualityBtn();
+      return qualityMode;
+    },
+    getQuality() {
+      return qualityMode;
     },
     cameraPreset(mode) {
       if (!world || !mode || mode === 'keep') return;

@@ -1,10 +1,12 @@
 import * as T from './vendor/three.module.js';
 import { describeFlyer } from './flyer-spec.js';
 import { evalStunt, pickAutoStunt, signaturePowerForKind, stuntById } from './flyer-stunts.js';
+import { resolveQualityConfig, getFlyerPbrMaps, applyCinematicMaterial } from './pbr-textures.js';
 
 const rainbowHex = ['#ff5b7f', '#ff9f43', '#ffe66d', '#55efc4', '#54a0ff', '#b983ff'];
+let activeFlyerCtx = null;
 
-// Sharp, fog-immune material so flyers stay razor-crisp against misty skies and sunset glare.
+// Sharp, fog-immune material with procedural PBR maps, Fresnel rim light, and optional SSS.
 function mat(
   color,
   {
@@ -15,9 +17,14 @@ function mat(
     side = T.FrontSide,
     transparent = false,
     opacity = 1,
+    surface = null,
+    sss = 0,
   } = {},
 ) {
-  return new T.MeshStandardMaterial({
+  const ctx = activeFlyerCtx;
+  const q = ctx?.quality;
+  const lighting = ctx?.lighting;
+  const opts = {
     color,
     emissive,
     emissiveIntensity,
@@ -27,7 +34,37 @@ function mat(
     transparent,
     opacity,
     fog: false,
-  });
+  };
+  let fresnel = 0;
+  let sssAmt = sss;
+  let cacheTag = 'flyer';
+  if (q?.pbr && !transparent && emissiveIntensity < 0.95) {
+    const kind = surface === 'fabric' ? 'fabric' : metalness >= 0.35 ? 'metal' : 'organic';
+    const maps = getFlyerPbrMaps(kind);
+    if (q.normalMaps) {
+      opts.normalMap = maps.normalMap;
+      const ns = kind === 'metal' ? 0.34 : kind === 'fabric' ? 0.28 : 0.16;
+      opts.normalScale = new T.Vector2(ns, ns);
+    }
+    if (q.roughnessMaps) {
+      opts.roughnessMap = maps.roughnessMap;
+      // Preserve crisp chrome reflections while letting roughnessMap carve matte contrast
+      opts.roughness = Math.max(0.28, Math.min(0.92, roughness * 1.25));
+    }
+    if (q.fresnel) fresnel = kind === 'metal' ? 0.62 : kind === 'fabric' ? 0.4 : 0.46;
+    if (q.sss && surface === 'fabric' && sssAmt <= 0) sssAmt = 0.78;
+    cacheTag = `flyer-${kind}`;
+  }
+  const material = new T.MeshStandardMaterial(opts);
+  if (lighting && (fresnel > 0 || (q?.sss && sssAmt > 0))) {
+    applyCinematicMaterial(material, lighting, {
+      volumetricFog: false,
+      fresnel,
+      sss: q?.sss ? sssAmt : 0,
+      cacheTag,
+    });
+  }
+  return material;
 }
 
 // Sculpted glossy eye with pupil + crisp white catchlight so faces read sharply up close.
@@ -85,7 +122,26 @@ function addSculptedWing(parent, side, primaryMat, accentMat, span = 2.8, chord 
   geo.rotateX(-Math.PI / 2);
   if (side < 0) geo.scale(-1, 1, 1);
 
-  const innerMesh = new T.Mesh(geo, primaryMat);
+  let wingPrimary = primaryMat;
+  let wingAccent = accentMat;
+  if (activeFlyerCtx?.quality?.sss && activeFlyerCtx?.lighting) {
+    wingPrimary = primaryMat.clone();
+    wingAccent = accentMat.clone();
+    applyCinematicMaterial(wingPrimary, activeFlyerCtx.lighting, {
+      volumetricFog: false,
+      fresnel: activeFlyerCtx.quality.fresnel ? 0.55 : 0,
+      sss: bat ? 0.92 : 0.78,
+      cacheTag: 'flyer-wing',
+    });
+    applyCinematicMaterial(wingAccent, activeFlyerCtx.lighting, {
+      volumetricFog: false,
+      fresnel: activeFlyerCtx.quality.fresnel ? 0.58 : 0,
+      sss: bat ? 0.92 : 0.82,
+      cacheTag: 'flyer-wing-accent',
+    });
+  }
+
+  const innerMesh = new T.Mesh(geo, wingPrimary);
   root.add(innerMesh);
 
   // Articulated outer feather tip fan
@@ -103,7 +159,7 @@ function addSculptedWing(parent, side, primaryMat, accentMat, span = 2.8, chord 
     const fGeo = new T.ExtrudeGeometry(fShape, { depth: 0.025, bevelEnabled: false });
     fGeo.rotateX(-Math.PI / 2);
     if (side < 0) fGeo.scale(-1, 1, 1);
-    const feather = new T.Mesh(fGeo, i % 2 === 0 ? accentMat : primaryMat);
+    const feather = new T.Mesh(fGeo, i % 2 === 0 ? wingAccent : wingPrimary);
     feather.position.set(0, -0.01 * i, i * chord * 0.1);
     feather.rotation.y = side * (-0.08 - i * 0.14);
     outerPivot.add(feather);
@@ -138,9 +194,11 @@ function addClothCape(parent, color, width = 1.25, length = 3.0, y = 0.25, z = 0
   const capeMat = mat(color, {
     emissive: color,
     emissiveIntensity: 0.14,
-    roughness: 0.52,
-    metalness: 0.05,
+    roughness: 0.56,
+    metalness: 0.04,
     side: T.DoubleSide,
+    surface: 'fabric',
+    sss: 0.85,
   });
   const mesh = new T.Mesh(geo, capeMat);
   mesh.position.set(0, y, z);
@@ -1832,9 +1890,11 @@ function buildThunder(spec) {
 }
 
 export class FlyerActor {
-  constructor(scene, glowTexture, config) {
+  constructor(scene, glowTexture, config, quality = resolveQualityConfig('cinematic'), lighting = null) {
     this.scene = scene;
     this.map = glowTexture;
+    this.quality = quality;
+    this.lighting = lighting;
     this.config = config || { prompt: '', prompts: [], scale: 1, formation: 'center', trail: 'auto' };
     const list =
       Array.isArray(this.config.prompts) && this.config.prompts.length
@@ -1878,21 +1938,34 @@ export class FlyerActor {
     };
 
     const count = list.length;
-    for (let i = 0; i < count; i++) {
-      const spec = describeFlyer(list[i]);
-      if (!spec) continue;
-      const built = (builders[spec.kind] || buildHero)(spec);
-      const sc = spec.scale * (this.config.scale ?? 1) * (count >= 6 ? 0.9 : 1);
-      built.root.scale.setScalar(sc);
-      this.scene.add(built.root);
-      this.members.push({
-        spec,
-        root: built.root,
-        animatePart: built.animate,
-        index: i,
-        phase: i * 1.15,
-        fxFired: false,
-      });
+    activeFlyerCtx = { quality: this.quality, lighting: this.lighting };
+    try {
+      for (let i = 0; i < count; i++) {
+        const spec = describeFlyer(list[i]);
+        if (!spec) continue;
+        const built = (builders[spec.kind] || buildHero)(spec);
+        const sc = spec.scale * (this.config.scale ?? 1) * (count >= 6 ? 0.9 : 1);
+        built.root.scale.setScalar(sc);
+        if (this.quality?.shadows) {
+          built.root.traverse((o) => {
+            if (o.isMesh && o.material && !o.material.transparent) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+            }
+          });
+        }
+        this.scene.add(built.root);
+        this.members.push({
+          spec,
+          root: built.root,
+          animatePart: built.animate,
+          index: i,
+          phase: i * 1.15,
+          fxFired: false,
+        });
+      }
+    } finally {
+      activeFlyerCtx = null;
     }
     if (!this.members.length) return;
 
@@ -2470,10 +2543,18 @@ export class FlyerActor {
       tr.sprite.removeFromParent();
     }
     this.trails = [];
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
     for (const m of this.members) {
       m.root.traverse((o) => {
-        o.geometry?.dispose();
-        o.material?.dispose();
+        if (o.geometry && !disposedGeos.has(o.geometry)) {
+          disposedGeos.add(o.geometry);
+          o.geometry.dispose();
+        }
+        if (o.material && !disposedMats.has(o.material)) {
+          disposedMats.add(o.material);
+          o.material.dispose();
+        }
       });
       m.root.removeFromParent();
     }

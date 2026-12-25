@@ -1,25 +1,13 @@
 import * as T from './vendor/three.module.js';
 import { randomStream } from './landscape.js';
+import {
+  resolveQualityConfig,
+  getTerrainPbrSet,
+  createBuildingFacadeMaps,
+  applyCinematicMaterial,
+} from './pbr-textures.js';
 
 export const span = 96;
-function windows(p) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d'),
-    rand = randomStream(p.seed);
-  ctx.fillStyle = '#405061';
-  ctx.fillRect(0, 0, 256, 512);
-  for (let y = 0; y < 512; y += 16)
-    for (let x = 0; x < 256; x += 16) {
-      const lit = rand() < (p.time === 'night' ? 0.31 : 0.12);
-      ctx.fillStyle = lit ? (rand() < 0.7 ? '#ffdc8a' : '#bce8ff') : rand() < 0.6 ? '#192336' : '#293b51';
-      ctx.fillRect(x + 2, y + 2, 12, 10);
-    }
-  const tex = new T.CanvasTexture(canvas);
-  tex.colorSpace = T.SRGBColorSpace;
-  return tex;
-}
 
 // Several uneven whorls, with dark undersides and a lighter crown.
 function conifer(layers = 5, sides = 10) {
@@ -54,8 +42,17 @@ function conifer(layers = 5, sides = 10) {
 
 // Rock layers are drawn per pixel by height. Vertex colors would smear down a cliff,
 // where neighboring vertices are many meters apart.
-function cliffMaterial(p) {
-  const mat = new T.MeshLambertMaterial({ vertexColors: true });
+function cliffMaterial(p, quality, lighting, rockPbr) {
+  const mat = quality.pbr
+    ? new T.MeshStandardMaterial({
+        vertexColors: true,
+        normalMap: quality.normalMaps ? rockPbr.normalMap : null,
+        normalScale: new T.Vector2(0.42, 0.42),
+        roughnessMap: quality.roughnessMaps ? rockPbr.roughnessMap : null,
+        roughness: 0.92,
+        metalness: 0.04,
+      })
+    : new T.MeshLambertMaterial({ vertexColors: true });
   const bands = (
     p.volcano
       ? [0x1c1418, 0x2c1b1d, 0x3b1f1a, 0x22181c, 0x4b241b]
@@ -63,7 +60,7 @@ function cliffMaterial(p) {
         ? [0x96432d, 0xc26a40, 0xdb9c66, 0xa9512f, 0xe3b583]
         : [0x5d626e, 0x7d8087, 0x969289, 0x6a6d74, 0xa7a49c]
   ).map((c) => new T.Color(c));
-  mat.onBeforeCompile = (shader) => {
+  const injectRock = (shader) => {
     shader.uniforms.bands = { value: bands };
     shader.vertexShader =
       'varying vec3 rockPos;\nvarying vec3 rockNormal;\n' +
@@ -102,36 +99,149 @@ vec3 band(float i){return bands[int(rockHash(vec2(i,7.))*4.99)];}
   // Fade thin lines before they are too fine for the screen, which would shimmer.
   float thin=level*1.35;
   float seam=smoothstep(.16,.0,abs(fract(thin)-.5))*(1.-smoothstep(.25,.7,fwidth(thin)));
-  stone*=1.-.3*seam*rockNoise(vec2(along*.15,floor(thin)));
+  stone*=1.-.34*seam*rockNoise(vec2(along*.15,floor(thin)));
   float crack=rockNoise(vec2(along*.85,rockPos.y*.07))*.6+rockNoise(vec2(along*2.6,rockPos.y*.3))*.4;
-  stone*=.62+.62*crack;
+  stone*=.58+.66*crack;
   float steep=smoothstep(.86,.6,normalize(rockNormal).y);
   diffuseColor.rgb=mix(diffuseColor.rgb,stone,steep);
-  // Less open sky reaches the bottom of a deep canyon.
-  diffuseColor.rgb*=mix(.56,1.08,smoothstep(0.,70.,rockPos.y));
+  // Less open sky reaches the bottom of a deep canyon (crevice ambient occlusion).
+  diffuseColor.rgb*=mix(.52,1.08,smoothstep(0.,70.,rockPos.y));
 }`,
       );
   };
+  if (quality.pbr && lighting) {
+    applyCinematicMaterial(mat, lighting, {
+      volumetricFog: quality.volumetricFog,
+      fresnel: quality.fresnel ? 0.16 : 0,
+      extraCompile: injectRock,
+      cacheTag: 'cliff',
+    });
+  } else {
+    mat.onBeforeCompile = injectRock;
+  }
   return mat;
 }
 
-export function terrain(p, land) {
+export function terrain(p, land, quality = resolveQualityConfig('cinematic'), lighting = null) {
   const { ground, noise, width, path, foot, column } = land;
   const cube = new T.BoxGeometry(),
     pine = conifer(),
     farPine = conifer(2, 4);
   const cylinder = new T.CylinderGeometry(0.5, 0.5, 1, 14),
     crown = new T.ConeGeometry(0.52, 1, 14);
-  const facade = p.city ? windows(p) : null;
-  const terrainMat = new T.MeshLambertMaterial({ vertexColors: true });
-  const solid = new T.MeshLambertMaterial(),
-    glow = new T.MeshBasicMaterial();
-  const tower = new T.MeshLambertMaterial({
-    map: facade,
-    emissiveMap: facade,
-    emissive: 0xffffff,
-    emissiveIntensity: p.time === 'night' ? 0.82 : 0.38,
-  });
+  const biome =
+    p.winter || p.cloudPalace
+      ? 'snow'
+      : p.beachFlyover || p.desert
+        ? 'sand'
+        : p.canyon || p.volcano
+          ? 'rock'
+          : p.city
+            ? 'city'
+            : 'grass';
+  const groundPbr = quality.pbr ? getTerrainPbrSet(biome) : null;
+  const rockPbr = quality.pbr ? getTerrainPbrSet('rock') : null;
+  const facade = p.city ? createBuildingFacadeMaps(p.seed, p.time, { pbr: quality.pbr }) : null;
+
+  const terrainMat = quality.pbr
+    ? applyCinematicMaterial(
+        new T.MeshStandardMaterial({
+          vertexColors: true,
+          map: groundPbr.map,
+          normalMap: quality.normalMaps ? groundPbr.normalMap : null,
+          normalScale: new T.Vector2(biome === 'sand' ? 0.42 : 0.46, biome === 'sand' ? 0.42 : 0.46),
+          roughnessMap: quality.roughnessMaps ? groundPbr.roughnessMap : null,
+          roughness: biome === 'snow' ? 0.72 : 0.94,
+          metalness: biome === 'city' ? 0.1 : 0.02,
+        }),
+        lighting,
+        {
+          volumetricFog: quality.volumetricFog,
+          fresnel: quality.fresnel ? (biome === 'snow' ? 0.22 : 0.1) : 0,
+          cacheTag: `ground-${biome}`,
+        },
+      )
+    : new T.MeshLambertMaterial({ vertexColors: true });
+
+  const solid = quality.pbr
+    ? applyCinematicMaterial(
+        new T.MeshStandardMaterial({
+          normalMap: quality.normalMaps && !p.cloudPalace ? rockPbr.normalMap : null,
+          normalScale: new T.Vector2(0.22, 0.22),
+          roughnessMap: quality.roughnessMaps && !p.cloudPalace ? rockPbr.roughnessMap : null,
+          roughness: p.cloudPalace ? 0.36 : 0.76,
+          metalness: p.cloudPalace ? 0.08 : 0.12,
+        }),
+        lighting,
+        {
+          volumetricFog: quality.volumetricFog,
+          fresnel: quality.fresnel ? (p.cloudPalace ? 0.28 : 0.15) : 0,
+          cacheTag: p.cloudPalace ? 'solid-marble' : 'solid',
+        },
+      )
+    : new T.MeshLambertMaterial();
+
+  const foliageMat = quality.pbr
+    ? applyCinematicMaterial(
+        new T.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.84,
+          metalness: 0.02,
+        }),
+        lighting,
+        {
+          volumetricFog: quality.volumetricFog,
+          fresnel: quality.fresnel ? 0.16 : 0,
+          sss: quality.sss ? 0.58 : 0,
+          cacheTag: 'foliage',
+        },
+      )
+    : terrainMat;
+
+  const cloudMat = quality.pbr
+    ? applyCinematicMaterial(
+        new T.MeshStandardMaterial({
+          roughness: 0.92,
+          metalness: 0.0,
+        }),
+        lighting,
+        {
+          volumetricFog: quality.volumetricFog,
+          fresnel: quality.fresnel ? 0.26 : 0,
+          sss: quality.sss ? 0.72 : 0,
+          cacheTag: 'cloud',
+        },
+      )
+    : solid;
+
+  const glow = new T.MeshBasicMaterial({ toneMapped: !quality.hdrBloom });
+  const nightTime = ['night', 'space', 'cyber', 'volcano', 'aurora'].includes(p.time);
+  const tower = quality.pbr
+    ? applyCinematicMaterial(
+        new T.MeshStandardMaterial({
+          map: facade?.map || null,
+          emissiveMap: facade?.emissiveMap || null,
+          emissive: 0xffffff,
+          emissiveIntensity: nightTime ? 1.18 : 0.45,
+          normalMap: quality.normalMaps ? facade?.normalMap || null : null,
+          normalScale: new T.Vector2(0.85, 0.85),
+          roughnessMap: quality.roughnessMaps ? facade?.roughnessMap || null : null,
+          roughness: 0.92,
+          metalness: 0.44,
+        }),
+        lighting,
+        {
+          volumetricFog: quality.volumetricFog,
+          fresnel: quality.fresnel ? 0.22 : 0,
+          cacheTag: 'tower',
+        },
+      )
+    : new T.MeshLambertMaterial({
+        map: facade?.map || null,
+        emissiveMap: facade?.emissiveMap || null,
+        emissive: 0xffffff,
+        emissiveIntensity: p.time === 'night' ? 0.82 : 0.38,
+      });
   const stone = new T.IcosahedronGeometry(1, 0);
   const puff = p.cloudPalace || p.prismHighway ? new T.IcosahedronGeometry(1, 2) : null;
   const planetRingGeo = p.prismHighway ? new T.TorusGeometry(1.75, 0.16, 8, 36) : null;
@@ -147,7 +257,7 @@ export function terrain(p, land) {
       }))
     : [];
   const boulder = p.canyon ? new T.IcosahedronGeometry(1, 1) : null,
-    cliff = p.canyon ? cliffMaterial(p) : null;
+    cliff = p.canyon ? cliffMaterial(p, quality, lighting, rockPbr) : null;
   const soil = new T.Color(
     p.cloudPalace
       ? 0xfff5fb
@@ -183,11 +293,13 @@ export function terrain(p, land) {
   function surface(index) {
     const vertices = [],
       colors = [],
+      uvs = [],
       faces = [],
       cols = offsets.length;
     // One extra row at each end gives steep walls matching normals across segments.
     const rows = p.canyon ? 56 : 40,
       extra = p.canyon ? 1 : 0;
+    const uvScale = biome === 'rock' ? 0.055 : 0.075;
     for (let row = -extra; row <= rows + extra; row++) {
       const s = (index + row / rows) * span;
       for (let c = 0; c < cols; c++) {
@@ -195,11 +307,22 @@ export function terrain(p, land) {
           x = path(s) + dx,
           y = ground(x, s);
         vertices.push(x, y, -s);
+        // Include elevation y on steep canyon walls so rock normal maps follow strata cleanly instead of stretching vertically
+        uvs.push((p.canyon ? s + x * 0.4 : x) * uvScale, (p.canyon ? y * 0.85 + x * 0.15 : s) * uvScale);
         const detail = noise(x * 0.34, s * 0.34);
+        // Analytic terrain Ambient Occlusion: darken concave valleys, gullies, and cliff bases
+        let ao = 1;
+        if (quality.ao) {
+          const avgNbr =
+            (ground(x + 2.5, s) + ground(x - 2.5, s) + ground(x, s + 2.5) + ground(x, s - 2.5)) * 0.25;
+          const cavity = Math.max(0, avgNbr - y);
+          ao = T.MathUtils.clamp(1.03 - cavity * 0.14, 0.6, 1.04);
+        }
         color.copy(soil);
         if (p.cloudPalace) {
           color.lerp(ice, 0.55 + detail * 0.4);
           if (noise(x * 0.04, s * 0.04) > 0.55) color.lerp(new T.Color(0xffd6f0), 0.35);
+          color.multiplyScalar(ao);
           colors.push(...color.toArray());
           const i = vertices.length / 3 - 1;
           if (row > -extra && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
@@ -211,7 +334,7 @@ export function terrain(p, land) {
           if (inland < 2.2) color.set(0xf5fbff);
           else if (inland < 32) color.set(0xf2d391);
           else color.copy(soil).lerp(beach, Math.max(0, 1 - (inland - 32) / 14));
-          color.multiplyScalar(0.84 + detail * 0.24);
+          color.multiplyScalar((0.84 + detail * 0.24) * ao);
           colors.push(...color.toArray());
           const i = vertices.length / 3 - 1;
           if (row > -extra && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
@@ -220,7 +343,7 @@ export function terrain(p, land) {
         if (p.auroraLagoon) {
           color.copy(y < 1.2 ? beach : soil);
           if (y < 0.8) color.lerp(new T.Color(0x22e3d4), 0.35);
-          color.multiplyScalar(0.65 + detail * 0.35);
+          color.multiplyScalar((0.65 + detail * 0.35) * ao);
           colors.push(...color.toArray());
           const i = vertices.length / 3 - 1;
           if (row > -extra && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
@@ -238,7 +361,7 @@ export function terrain(p, land) {
         if (y > 13 && !p.canyon) color.lerp(rock, Math.min(1, (y - 13) / 19));
         if (p.snow) color.lerp(ice, T.MathUtils.clamp((y + detail * 14 - 54) / 11, 0, 1));
         if (!p.river && edge <= (p.city ? 6 : p.farm ? 2.5 : 1.9)) color.set(p.city ? 0x262b38 : 0xa77e53);
-        color.multiplyScalar(0.61 + detail * 0.35 + noise(x * 0.07, s * 0.07) * 0.31);
+        color.multiplyScalar((0.61 + detail * 0.35 + noise(x * 0.07, s * 0.07) * 0.31) * ao);
         colors.push(...color.toArray());
         const i = vertices.length / 3 - 1;
         if (row > -extra && c) faces.push(i - cols - 1, i - cols, i, i - cols - 1, i, i - 1);
@@ -247,13 +370,16 @@ export function terrain(p, land) {
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
     geo.setIndex(faces);
     geo.computeVertexNormals();
     if (extra) {
       const strip = (cols - 1) * 6;
       geo.setIndex(faces.slice(strip, -strip));
     }
-    return new T.Mesh(geo, cliff || terrainMat);
+    const mesh = new T.Mesh(geo, cliff || terrainMat);
+    mesh.receiveShadow = !!quality.shadows;
+    return mesh;
   }
 
   function build(index) {
@@ -493,8 +619,8 @@ export function terrain(p, land) {
         const y = 1 + rand() * 24;
         const r = 4 + rand() * 11;
         const tint = rand() < 0.55 ? 0xffffff : rand() < 0.7 ? 0xffe8f6 : 0xebe4ff;
-        put(puff, solid, x, y, s, r * 1.65, r * 0.72, r * 1.35, tint, rand() * 6);
-        put(puff, solid, x + r * 0.7, y + r * 0.25, s + r * 0.2, r * 1.1, r * 0.65, r * 1.0, 0xffffff, rand() * 6);
+        put(puff, cloudMat, x, y, s, r * 1.65, r * 0.72, r * 1.35, tint, rand() * 6);
+        put(puff, cloudMat, x + r * 0.7, y + r * 0.25, s + r * 0.2, r * 1.1, r * 0.65, r * 1.0, 0xffffff, rand() * 6);
       }
 
       // Giant glowing 6-band rainbow arch spanning overhead so flyers soar right through it!
@@ -519,9 +645,9 @@ export function terrain(p, land) {
         // Fluffy cloud island foundation
         for (let k = 0; k < 5; k++) {
           const a = (k / 5) * Math.PI * 2;
-          put(puff, solid, cx + Math.cos(a) * 10 * scale, cy - 2.5 * scale, s + Math.sin(a) * 10 * scale, 11 * scale, 5.2 * scale, 10 * scale, 0xffffff, a);
+          put(puff, cloudMat, cx + Math.cos(a) * 10 * scale, cy - 2.5 * scale, s + Math.sin(a) * 10 * scale, 11 * scale, 5.2 * scale, 10 * scale, 0xffffff, a);
         }
-        put(puff, solid, cx, cy - 3.5 * scale, s, 15 * scale, 6.2 * scale, 14 * scale, 0xffedf8);
+        put(puff, cloudMat, cx, cy - 3.5 * scale, s, 15 * scale, 6.2 * scale, 14 * scale, 0xffedf8);
 
         // Pearlescent castle keep & courtyard walls
         const wallTint = rand() < 0.5 ? 0xf8f4ff : 0xfff5fc;
@@ -616,7 +742,7 @@ export function terrain(p, land) {
           : rand() < 0.5
             ? 0x244e39
             : 0x3d6636;
-      put(pine, terrainMat, x, y - 0.46, s, h, h, h, tint, rand() * 6);
+      put(pine, foliageMat, x, y - 0.46, s, h, h, h, tint, rand() * 6);
       if (edge < 40) box(x, y + 0.6, s, h * 0.033, 2, h * 0.033, 0x553d27);
     }
     if (p.city && !p.river)
@@ -684,6 +810,10 @@ export function terrain(p, land) {
     }
     for (const { geo, mat, items } of batches.values()) {
       const batch = new T.InstancedMesh(geo, mat, items.length);
+      if (quality.shadows && mat !== glow && geo !== stone) {
+        batch.castShadow = true;
+        batch.receiveShadow = true;
+      }
       items.forEach(([x, y, z, w, h, d, tint, ry, rz], i) => {
         dummy.position.set(x, y, z);
         dummy.scale.set(w, h, d);
@@ -707,7 +837,7 @@ export function terrain(p, land) {
     group.release = () => {
       groundMesh?.geometry.dispose();
       const sharedGeos = new Set([cube, pine, farPine, stone, puff, boulder, cylinder, crown, planetRingGeo, archGeo, crystalGeo, ...rainbowBands.map((b) => b.geo)]);
-      const sharedMats = new Set([terrainMat, solid, glow, tower, rrMat, cliff, ...rainbowBands.map((b) => b.mat)]);
+      const sharedMats = new Set([terrainMat, solid, foliageMat, cloudMat, glow, tower, rrMat, cliff, ...rainbowBands.map((b) => b.mat)]);
       group.traverse((mesh) => {
         if (mesh === group) return;
         if (mesh !== groundMesh && mesh.geometry && !sharedGeos.has(mesh.geometry)) {
@@ -725,8 +855,9 @@ export function terrain(p, land) {
   return {
     build,
     dispose() {
-      for (const obj of [cube, pine, farPine, stone, puff, boulder, cliff, cylinder, crown, planetRingGeo, rrMat, archGeo, crystalGeo, terrainMat, solid, glow, tower, facade])
-        obj?.dispose();
+      const toDispose = new Set([cube, pine, farPine, stone, puff, boulder, cliff, cylinder, crown, planetRingGeo, rrMat, archGeo, crystalGeo, terrainMat, solid, foliageMat, cloudMat, glow, tower]);
+      for (const obj of toDispose) obj?.dispose();
+      facade?.dispose();
       for (const b of rainbowBands) {
         b.geo.dispose();
         b.mat.dispose();

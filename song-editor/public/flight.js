@@ -4,6 +4,7 @@ import { atmosphere } from './atmosphere.js';
 import { terrain, span } from './terrain.js';
 import { FlyerActor } from './flyer.js';
 import { BloomPipeline } from './bloom.js';
+import { resolveQualityConfig } from './pbr-textures.js';
 
 export const hues = {
   drums: '#ffab65',
@@ -35,15 +36,16 @@ function glowMap() {
 // Renderer contract: receive a description, frame clock, transport and actual notes.
 // A generated-scene provider can own these methods without touching the DAW.
 export class Flight {
-  constructor(renderer, description) {
+  constructor(renderer, description, quality = resolveQualityConfig('cinematic')) {
     this.renderer = renderer;
+    this.quality = quality || resolveQualityConfig('cinematic');
     this.scene = new T.Scene();
     this.camera = new T.PerspectiveCamera(63, renderer.domElement.clientWidth / renderer.domElement.clientHeight, 0.15, 1400);
     this.camera.rotation.order = 'YXZ';
     this.p = description;
     this.land = landscape(description);
-    this.air = atmosphere(this.scene, description);
-    this.terrain = terrain(description, this.land);
+    this.air = atmosphere(this.scene, description, this.quality);
+    this.terrain = terrain(description, this.land, this.quality, this.air.lighting);
     this.chunks = new Map();
     this.distance = 0;
     this.elapsed = 0;
@@ -55,7 +57,7 @@ export class Flight {
     this.reduced = renderer.getPixelRatio() < 0.9;
     this.flyer = null;
     this.stageScreen = null;
-    this.bloom = new BloomPipeline(renderer);
+    this.bloom = this.quality.bloom ? new BloomPipeline(renderer, { hdr: this.quality.hdrBloom }) : null;
     this.flashLevel = 0;
     this.stardust = this.initStardust();
     this.cam = { yaw: 0, pitch: 0, dist: 1, tYaw: 0, tPitch: 0, tDist: 1, autoPan: true, panPhase: 0, dragging: false };
@@ -148,7 +150,7 @@ export class Flight {
   setFlyer(config) {
     this.flyer?.dispose();
     const hasAny = (Array.isArray(config?.prompts) && config.prompts.length > 0) || !!config?.prompt;
-    this.flyer = hasAny ? new FlyerActor(this.scene, this.map, config) : null;
+    this.flyer = hasAny ? new FlyerActor(this.scene, this.map, config, this.quality, this.air.lighting) : null;
   }
   triggerStunt(kind, opts) {
     return this.flyer?.triggerStunt(kind, opts) || null;
@@ -331,13 +333,13 @@ export class Flight {
   }
   frame({ dt, clock, playing, metrics, speed, zoom }) {
     // Reduce detail only after sustained slow frames, including CPU-only WebGL.
-    if (!this.reduced && dt > 0.072 && ++this.slowFrames >= 10) {
+    if (!this.reduced && dt > 0.078 && ++this.slowFrames >= 14) {
       this.reduced = true;
       this.renderer.setPixelRatio(0.65);
-      
+      this.renderer.shadowMap.enabled = false;
       this.section = undefined;
       this.air.reduce();
-    } else if (dt <= 0.072) this.slowFrames = 0;
+    } else if (dt <= 0.078) this.slowFrames = 0;
     this.elapsed += dt;
     this.distance += dt * 16 * this.p.speed * speed;
     this.loadSections();
@@ -447,7 +449,7 @@ export class Flight {
         }
       }
     }
-    this.air.draw(this.renderer, c, this.elapsed);
+    this.air.draw(this.renderer, c, this.elapsed, this.flyer?.root?.position || null, metrics?.bass || 0);
     // Beat-reactive stardust / speed-lines rushing along the flight corridor
     if (this.stardust) {
       const sd = this.stardust;
@@ -471,12 +473,13 @@ export class Flight {
       sd.mat.size = playing ? 1.15 + energy * 1.65 : 1.05;
     }
     this.flashLevel = Math.max(0, this.flashLevel - dt * 1.45);
-    if (!this.reduced && this.bloom) {
+    if (!this.reduced && this.quality.bloom && this.bloom) {
       const bloomStrength = (this.p.night ? 0.52 : 0.34) + (metrics.rms || 0) * 0.32;
       this.bloom.render(this.scene, c, {
         strength: bloomStrength,
-        threshold: this.p.night ? 0.56 : 0.74,
+        threshold: this.p.night ? 0.58 : 0.78,
         flash: this.flashLevel,
+        vignette: 0.055,
       });
     } else {
       this.renderer.render(this.scene, c);
@@ -505,4 +508,4 @@ export class Flight {
     this.scene.clear();
   }
 }
-export const createWorld = (renderer, description) => new Flight(renderer, description);
+export const createWorld = (renderer, description, quality) => new Flight(renderer, description, quality);

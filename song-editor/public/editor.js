@@ -1137,6 +1137,11 @@ $('flyer-btn').onclick = () => {
 };
 $('reset-view').onclick = () => sky.resetCamera();
 $('auto-pan').onclick = () => sky.autoPan();
+if ($('quality-btn'))
+  $('quality-btn').onclick = () => {
+    const mode = sky.setQuality();
+    notice(mode === 'cinematic' ? 'Cinematic PBR graphics enabled' : 'Classic fast graphics mode enabled');
+  };
 $('flyer-autopan').onchange = (e) => sky.autoPan(e.target.checked);
 if ($('flyer-autostunts')) $('flyer-autostunts').onchange = (e) => setFlyer({ autoStunts: e.target.checked });
 
@@ -1417,6 +1422,10 @@ document.addEventListener('keydown', (e) => {
     $('expand').click();
   if (e.key.toLowerCase() === 'r') sky.resetCamera();
   if (e.key.toLowerCase() === 'o') sky.autoPan();
+  if (e.key.toLowerCase() === 'g') {
+    const mode = sky.setQuality();
+    notice(mode === 'cinematic' ? 'Cinematic PBR graphics enabled' : 'Classic fast graphics mode enabled');
+  }
   if (stuntByKey[e.key] && !$('trick-bar')?.hidden) {
     e.preventDefault();
     fireFlyerTrick(stuntByKey[e.key].id, { manual: true });
