@@ -196,6 +196,25 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     syncBestPreview();
   }
 
+  const fmtClock = (sec) => {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s / 60);
+    return m + ':' + String(s % 60).padStart(2, '0');
+  };
+
+  function updateProgressUi(nowSec = 0) {
+    const dur = Math.max(0, chart?.duration || 0);
+    const clamped = dur > 0 ? Math.max(0, Math.min(dur, nowSec)) : 0;
+    const pct = dur > 0 ? (clamped / dur) * 100 : 0;
+    const fill = $('jam-progress-fill');
+    if (fill) {
+      fill.style.width = pct.toFixed(2) + '%';
+      fill.classList.toggle('overdrive', overdrive);
+    }
+    const timeEl = $('jam-time');
+    if (timeEl) timeEl.textContent = `${fmtClock(clamped)} / ${fmtClock(dur)}`;
+  }
+
   function resetRun() {
     score = 0;
     streak = 0;
@@ -216,6 +235,7 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
     failedOut = false;
     buildChart();
     updateHud();
+    updateProgressUi(0);
   }
 
   function updateHud() {
@@ -715,14 +735,16 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       ctx2d.strokeStyle = col;
       ctx2d.stroke();
 
-      // Key badge below receptor
-      const keyLabel = activeLayout().labels[l] || lane.label;
-      ctx2d.shadowBlur = 0;
-      ctx2d.font = `700 ${keyLabel.length > 1 ? 11 : 13}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-      ctx2d.textAlign = 'center';
-      ctx2d.textBaseline = 'middle';
-      ctx2d.fillStyle = pressed ? '#ffffff' : 'rgba(235, 240, 255, 0.82)';
-      ctx2d.fillText(keyLabel, 0, ry + 18);
+      // Key badge below receptor (hidden on touch devices where touch pads sit directly below)
+      if (!touchVisible) {
+        const keyLabel = activeLayout().labels[l] || lane.label;
+        ctx2d.shadowBlur = 0;
+        ctx2d.font = `700 ${keyLabel.length > 1 ? 11 : 13}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx2d.textAlign = 'center';
+        ctx2d.textBaseline = 'middle';
+        ctx2d.fillStyle = pressed ? '#ffffff' : 'rgba(235, 240, 255, 0.82)';
+        ctx2d.fillText(keyLabel, 0, ry + 18);
+      }
       ctx2d.restore();
     }
 
@@ -875,14 +897,8 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       ctx2d.restore();
     }
 
-    // Progress bar at very bottom of highway
-    if (running && chart.duration > 0) {
-      const pct = Math.max(0, Math.min(1, nowSong / chart.duration));
-      ctx2d.fillStyle = 'rgba(255, 255, 255, 0.14)';
-      ctx2d.fillRect(w * 0.5 - 160, h - 16, 320, 4);
-      ctx2d.fillStyle = overdrive ? '#2dd4bf' : '#d946ef';
-      ctx2d.fillRect(w * 0.5 - 160, h - 16, 320 * pct, 4);
-    }
+    // Update top-bar song progress strip & timestamp (always visible on desktop & mobile)
+    updateProgressUi(running ? nowSong : 0);
 
     ctx2d.restore();
   }
@@ -917,10 +933,6 @@ export function createJamMode({ $, getSong, getAssets, player, startPlayback, st
       }
       const legendKeys = document.querySelectorAll('#jam-start-card .jam-keys-legend .jam-key kbd');
       legendKeys.forEach((el, idx) => {
-        if (lay.labels[idx]) el.textContent = lay.labels[idx];
-      });
-      const touchPads = document.querySelectorAll('#jam-touch-pads .jam-pad[data-lane] span');
-      touchPads.forEach((el, idx) => {
         if (lay.labels[idx]) el.textContent = lay.labels[idx];
       });
       const odHint = $('jam-overdrive-hint');

@@ -489,12 +489,68 @@ function followSection(now) {
   lanes?.highlight();
   if (!track()?.audio && !document.body.classList.contains('expanded')) editor(true);
 }
+const fmtSkyClock = (sec) => {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+};
+function updateSkyProgress(now) {
+  const dur = map?.duration || 0;
+  const pct = dur > 0 ? clamp((now / dur) * 100, 0, 100) : 0;
+  const fill = $('sky-progress-fill');
+  if (fill) fill.style.width = pct.toFixed(2) + '%';
+  const bar = $('sky-progress');
+  if (bar) bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+  const lbl = $('sky-time');
+  if (lbl) lbl.textContent = `${fmtSkyClock(now)} / ${fmtSkyClock(dur)}`;
+}
+const skyProgressEl = $('sky-progress');
+if (skyProgressEl) {
+  const scrubTo = (clientX) => {
+    if (!map?.duration) return;
+    const rect = skyProgressEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
+    seek(ratio * map.duration);
+  };
+  let scrubbing = false;
+  skyProgressEl.addEventListener('pointerdown', (e) => {
+    scrubbing = true;
+    skyProgressEl.classList.add('scrubbing');
+    try {
+      skyProgressEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    scrubTo(e.clientX);
+  });
+  skyProgressEl.addEventListener('pointermove', (e) => {
+    if (scrubbing) scrubTo(e.clientX);
+  });
+  const endScrub = () => {
+    if (!scrubbing) return;
+    scrubbing = false;
+    skyProgressEl.classList.remove('scrubbing');
+  };
+  skyProgressEl.addEventListener('pointerup', endScrub);
+  skyProgressEl.addEventListener('pointercancel', endScrub);
+  skyProgressEl.addEventListener('keydown', (e) => {
+    if (!map?.duration) return;
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      seek(clamp(player.current + 5, 0, map.duration));
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      seek(clamp(player.current - 5, 0, map.duration));
+    }
+  });
+}
 function frame() {
   const now = player.current,
     clock = player.clock;
   if (player.playing) followSection(now);
   const active = map.sections.find((item) => now >= item.sec && now < item.end);
   $('clock').textContent = time(now);
+  updateSkyProgress(now);
   const bar = 1 + Math.floor(now / map.spb / 4);
   $('now').textContent =
     now >= map.duration ? 'End' : active ? active.s.name + ' · Bar ' + bar : 'Audio tail';

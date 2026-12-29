@@ -100,7 +100,7 @@
           <button id="sky-play" type="button" class="sky-play" aria-label="Play" title="Play / Pause (Space)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8Z" /></svg>
             <span>Play</span>
-          </button><span class="speed-group"
+          </button><span id="sky-time" class="sky-time" aria-label="Song progress">0:00 / 0:00</span><span class="speed-group"
             ><label for="speed">Speed</label><input id="speed" type="range" min="0" max="3" step=".1"
           /></span><button
             id="reset-view"
@@ -118,6 +118,20 @@
           ><button id="hue-btn" aria-pressed="false" title="Sync Philips Hue lights to stems and beats">Hue Lights</button
           ><button id="jam-btn" title="Play arcade rhythm mode with D, F, J, K (or switch keys)">Jam Mode</button
           ><button id="expand">Expand</button>
+        </div>
+      </div>
+      <div
+        id="sky-progress"
+        class="sky-progress"
+        role="slider"
+        aria-label="Song progress"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        tabindex="0"
+      >
+        <div class="sky-progress-track">
+          <div id="sky-progress-fill" class="sky-progress-fill"></div>
         </div>
       </div>
       <div id="lyric-stage" class="lyric-stage pos-bottom size-md style-cinema" aria-live="polite" hidden>
@@ -152,6 +166,7 @@
           <div class="jam-title-group">
             <span class="jam-badge">JAM MODE</span>
             <strong id="jam-song-title">Song</strong>
+            <span id="jam-time" class="jam-time" aria-label="Song progress">0:00 / 0:00</span>
           </div>
           <div class="jam-top-controls">
             <label class="jam-inline" id="jam-song-wrap" hidden
@@ -162,7 +177,7 @@
               >Skill
               <select id="jam-diff" aria-label="Jam Mode difficulty"></select>
             </label>
-            <label class="jam-inline"
+            <label class="jam-inline" id="jam-keys-wrap"
               >Keys
               <select id="jam-keys" aria-label="Jam Mode keyboard layout"></select>
             </label>
@@ -178,6 +193,9 @@
             </label>
             <button id="jam-restart" type="button" title="Restart song (R)">Restart</button>
             <button id="jam-exit" type="button" title="Exit Jam Mode (Esc)">Exit</button>
+          </div>
+          <div class="jam-progress" aria-hidden="true">
+            <div id="jam-progress-fill" class="jam-progress-fill"></div>
           </div>
         </div>
 
@@ -237,13 +255,19 @@
             <span class="jam-layout-label">Keys</span>
             <div id="jam-layout-pills" class="jam-layout-pills" role="group" aria-label="Choose keyboard layout"></div>
           </div>
-          <p class="jam-tips">
+          <p class="jam-tips jam-tips-desktop">
             Hold keys through glowing tails for sustain points. Hit mint Star Phrases to charge Star Power, then tap
             <span id="jam-overdrive-hint"><kbd>Space</kbd>, <kbd>Shift</kbd>, or <kbd>Enter</kbd></span> for
             <strong>2x Overdrive</strong> (up to 8x).
           </p>
+          <p class="jam-tips jam-tips-mobile">
+            Tap the 4 glowing pads below on the beat. Hold through glowing tails for sustain points, then tap
+            <strong>OVERDRIVE</strong> at 50% Star Power for <strong>2x</strong> (up to 8x).
+          </p>
           <div class="jam-modal-actions">
-            <button id="jam-play-btn" type="button" class="gold jam-cta">Start Jam (Space)</button>
+            <button id="jam-play-btn" type="button" class="gold jam-cta">
+              Start Jam<span class="jam-kbd-hint"> (Space)</span>
+            </button>
           </div>
         </div>
 
@@ -278,10 +302,10 @@
         </div>
 
         <div id="jam-touch-pads" class="jam-touch-pads" aria-label="Touch rhythm pads">
-          <button type="button" class="jam-pad lane-0" data-lane="0"><span>D</span></button>
-          <button type="button" class="jam-pad lane-1" data-lane="1"><span>F</span></button>
-          <button type="button" class="jam-pad lane-2" data-lane="2"><span>J</span></button>
-          <button type="button" class="jam-pad lane-3" data-lane="3"><span>K</span></button>
+          <button type="button" class="jam-pad lane-0" data-lane="0"><span>1</span></button>
+          <button type="button" class="jam-pad lane-1" data-lane="1"><span>2</span></button>
+          <button type="button" class="jam-pad lane-2" data-lane="2"><span>3</span></button>
+          <button type="button" class="jam-pad lane-3" data-lane="3"><span>4</span></button>
         </div>
       </div>
     </section>
