@@ -1564,9 +1564,9 @@ async function loadLocalFlight(item) {
     const blob = await res.blob();
     const project = await openSong(blob);
     incoming(project, { confirmReplace: false, persist: false });
-    activeLocalFlight = item.file;
+    activeLocalFlight = item.unlisted ? '' : item.file;
     try {
-      sessionStorage.setItem(localFlightKey, activeLocalFlight);
+      if (activeLocalFlight) sessionStorage.setItem(localFlightKey, activeLocalFlight);
     } catch {
       /* ignore */
     }
@@ -1630,6 +1630,28 @@ async function initLocalFlights() {
         const picked = localFlights.find((f) => f.file === jamSel.value);
         if (picked) loadLocalFlight(picked);
       };
+    }
+
+    // Load directly from ?flight=<slug-or-file> (supports unlisted songs hidden from the public list!)
+    const qp = new URLSearchParams(location.search);
+    const qFlight = (qp.get('flight') || qp.get('song') || '').trim();
+    if (qFlight) {
+      const qNorm = qFlight.replace(/\.flight$/i, '').toLowerCase();
+      let target = localFlights.find(
+        (f) => f.file.toLowerCase() === qFlight.toLowerCase() || f.id === qNorm,
+      );
+      if (!target) {
+        try {
+          const mres = await fetch('./api/local-flight-meta?file=' + encodeURIComponent(qFlight), { cache: 'no-store' });
+          if (mres.ok) target = await mres.json();
+        } catch {
+          /* ignore */
+        }
+      }
+      if (target) {
+        await loadLocalFlight(target);
+        return;
+      }
     }
 
     // Highlight matching song if already loaded in IndexedDB autosave

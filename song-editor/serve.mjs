@@ -85,6 +85,39 @@ async function body(req, limit) {
   return Buffer.concat(chunks);
 }
 
+async function readManifestEntries(dirs) {
+  const manifestOrder = new Map();
+  const manifestLabels = new Map();
+  const unlistedFiles = new Set();
+  const unlistedStems = new Set();
+  let orderIdx = 0;
+  for (const dir of dirs) {
+    try {
+      const rawManifest = await readFile(resolve(dir, 'flights.json'), 'utf8');
+      const parsed = JSON.parse(rawManifest);
+      if (Array.isArray(parsed)) {
+        for (const entry of parsed) {
+          const file = typeof entry === 'string' ? entry : entry?.file;
+          if (typeof file === 'string' && safeFlightName.test(file)) {
+            if (typeof entry === 'object' && entry?.unlisted === true) {
+              unlistedFiles.add(file);
+              unlistedStems.add(normalizeStem(file));
+            } else if (!manifestOrder.has(file)) {
+              manifestOrder.set(file, orderIdx++);
+            }
+            if (typeof entry === 'object' && typeof entry?.label === 'string' && entry.label.trim()) {
+              manifestLabels.set(file, entry.label.trim());
+            }
+          }
+        }
+      }
+    } catch {
+      /* optional manifest */
+    }
+  }
+  return { manifestOrder, manifestLabels, unlistedFiles, unlistedStems };
+}
+
 function getAllowedHosts(loopbackHost) {
   const allowed = new Set([loopbackHost]);
   const extra = process.env.SOUNDFLIGHT_ALLOWED_HOSTS || '';
@@ -114,32 +147,13 @@ export function serve(port = 0, ai = planner, hue = createHueController()) {
           .end(JSON.stringify({ flights: [] }));
       }
       const videoMap = await listStageVideoMap();
+      const { manifestOrder, manifestLabels, unlistedFiles } = await readManifestEntries(dirs);
       const seen = new Map();
-      const manifestOrder = new Map();
-      const manifestLabels = new Map();
-      let orderIdx = 0;
       for (const dir of dirs) {
-        try {
-          const rawManifest = await readFile(resolve(dir, 'flights.json'), 'utf8');
-          const parsed = JSON.parse(rawManifest);
-          if (Array.isArray(parsed)) {
-            for (const entry of parsed) {
-              const file = typeof entry === 'string' ? entry : entry?.file;
-              if (typeof file === 'string' && safeFlightName.test(file) && !manifestOrder.has(file)) {
-                manifestOrder.set(file, orderIdx++);
-                if (typeof entry === 'object' && typeof entry?.label === 'string' && entry.label.trim()) {
-                  manifestLabels.set(file, entry.label.trim());
-                }
-              }
-            }
-          }
-        } catch {
-          /* optional manifest */
-        }
         try {
           const entries = await readdir(dir);
           for (const name of entries.sort()) {
-            if (!safeFlightName.test(name) || seen.has(name)) continue;
+            if (!safeFlightName.test(name) || unlistedFiles.has(name) || seen.has(name)) continue;
             try {
               const target = resolve(dir, name);
               if (!target.startsWith(dir + '/')) continue;
@@ -175,6 +189,43 @@ export function serve(port = 0, ai = planner, hue = createHueController()) {
         .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
         .end(JSON.stringify({ flights }));
     }
+    if (req.method === 'GET' && path === '/api/local-flight-meta') {
+      const dirs = getFlightDirs();
+      const q = new URL(req.url, 'http://' + host).searchParams;
+      let name = (q.get('file') || '').trim();
+      if (name && !/\.flight$/i.test(name)) name += '.flight';
+      if (!dirs.length || !safeFlightName.test(name)) return res.writeHead(404).end();
+      const videoMap = await listStageVideoMap();
+      const { manifestLabels, unlistedFiles } = await readManifestEntries(dirs);
+      for (const dir of dirs) {
+        const target = resolve(dir, name);
+        if (!target.startsWith(dir + '/')) continue;
+        try {
+          const st = await stat(target);
+          if (!st.isFile()) continue;
+          const norm = normalizeStem(name);
+          const vid = videoMap.exact.get(norm) || videoMap.base.get(norm) || null;
+          return res
+            .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+            .end(
+              JSON.stringify({
+                id: norm,
+                file: name,
+                label: manifestLabels.get(name) || formatFlightLabel(name),
+                size: st.size,
+                mtimeMs: st.mtimeMs,
+                unlisted: unlistedFiles.has(name),
+                url: '/api/local-flight?file=' + encodeURIComponent(name),
+                videoUrl: vid ? vid.url : null,
+                videoName: vid ? vid.name : null,
+              }),
+            );
+        } catch {
+          /* try next dir */
+        }
+      }
+      return res.writeHead(404).end();
+    }
     if (['GET', 'HEAD'].includes(req.method) && path === '/api/local-flight') {
       const dirs = getFlightDirs();
       const q = new URL(req.url, 'http://' + host).searchParams;
@@ -207,10 +258,13 @@ export function serve(port = 0, ai = planner, hue = createHueController()) {
           .end(JSON.stringify({ videos: [] }));
       }
       try {
+        const { unlistedStems } = await readManifestEntries(getFlightDirs());
         const entries = await readdir(videoDir);
         const videos = [];
         for (const name of entries.sort()) {
           if (!safeVideoName.test(name)) continue;
+          const norm = normalizeStem(name);
+          if (unlistedStems.has(norm) || unlistedStems.has(norm.replace(/-full$/, ''))) continue;
           const st = await stat(resolve(videoDir, name));
           if (st.isFile()) videos.push({ name, size: st.size, url: '/api/stage-video?file=' + encodeURIComponent(name) });
         }
